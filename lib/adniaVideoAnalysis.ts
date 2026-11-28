@@ -202,14 +202,12 @@ Format :
 `;
 
   
-const isMeta = ["meta", "facebook"].includes(platform.toLowerCase());
+
 
 const requestAnalysis = () => openai.chat.completions.create({
     model: process.env.OPENAI_ANALYSIS_MODEL || "gpt-4.1-mini",
     temperature: 0.5,
-    ...(isMeta
-      ? { response_format: { type: "json_object" as const } }
-      : {}),
+    response_format: { type: "json_object" as const },
     messages: [
       {
         role: "system",
@@ -221,7 +219,7 @@ Tu réponds uniquement en JSON valide complet. Toute la réponse doit être en $
   });
 
   let parsed: any = {};
-  const maxAttempts = isMeta ? 2 : 1;
+  const maxAttempts = 2;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const completion = await requestAnalysis();
@@ -235,7 +233,7 @@ Tu réponds uniquement en JSON valide complet. Toute la réponse doit être en $
         throw new Error("Invalid JSON object");
       }
 
-      if (isMeta && (
+      if ((
         !candidate.summary?.trim() ||
         !candidate.diagnosticV15 ||
         completion.choices[0]?.finish_reason === "length"
@@ -259,7 +257,7 @@ Tu réponds uniquement en JSON valide complet. Toute la réponse doit être en $
     }
   }
 
-  if (isMeta && !parsed.summary) {
+  if (!parsed.summary) {
     parsed.summary = "Analyse strategique indisponible apres deux tentatives. Les observations visuelles restent disponibles.";
   }
 

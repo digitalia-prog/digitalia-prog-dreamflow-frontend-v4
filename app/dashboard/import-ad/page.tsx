@@ -173,6 +173,24 @@ setMounted(true);
   const posterUrl = ad?.posterUrl?.trim() || "";
   const sourceUrl = ad?.sourceUrl?.trim() || "";
 
+  const youtubeVideoId = (() => {
+    if (platform !== "youtube") return undefined;
+    try {
+      const u = new URL(sourceUrl);
+      const id = u.hostname === "youtu.be"
+        ? u.pathname.split("/")[1]
+        : u.searchParams.get("v") ||
+          u.pathname.match(/\/(?:shorts|embed)\/([^/]+)/)?.[1];
+
+      return id && /^[A-Za-z0-9_-]{11}$/.test(id)
+        ? id : undefined;
+    } catch {
+      return undefined;
+    }
+  })();
+
+
+
   const platformLabel =
     platform === "tiktok"
       ? "TikTok"
@@ -636,12 +654,13 @@ if (!ad) {
       {analysisResult && isVideoCreative ? (
         <AdPerformanceForVideo
           key={`meta-ad-data:${ad.libraryId || creativeUrl || sourceUrl || "unknown"}`}
-          videoName={`${ad.advertiserName || "Publicité Meta"}${ad.libraryId ? ` · ID Meta ${ad.libraryId}` : ""}`}
+          videoName={`${ad.advertiserName || `Publicité ${platformLabel}`}${ad.libraryId ? ` · ID ${platformLabel} ${ad.libraryId}` : ""}`}
           analysis={analysisResult}
         />
       ) : null}
       {analysisResult ? (
         <AnalysisResults
+          youtubeVideoId={youtubeVideoId}
           capturedCta={ad.callToAction}
           onPlayerReady={setExtensionPlayerReady}
           videoSrc={isVideoCreative && /^https?:/i.test(creativeUrl) && !isImageUrl(creativeUrl) ? creativeUrl : undefined}

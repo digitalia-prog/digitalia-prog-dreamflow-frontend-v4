@@ -155,7 +155,10 @@ async function transcribeVideoUrl(
   return data?.transcript || "";
 }
 
-async function transcribeYoutubeWithSupadata(url: string): Promise<string> {
+async function transcribeYoutubeWithSupadata(
+  url: string,
+  segments: Array<{start: number; end: number; text: string}>
+): Promise<string> {
   if (!process.env.SUPADATA_API_KEY) {
     throw new Error("SUPADATA_API_KEY manquante");
   }
@@ -167,7 +170,7 @@ async function transcribeYoutubeWithSupadata(url: string): Promise<string> {
   }
 
   const res = await fetch(
-    `https://api.supadata.ai/v1/transcript?url=${encodeURIComponent(url)}&mode=generate&text=true`,
+    `https://api.supadata.ai/v1/transcript?url=${encodeURIComponent(url)}&mode=generate&text=false`,
     {
       method: "GET",
       headers: {
@@ -185,6 +188,26 @@ async function transcribeYoutubeWithSupadata(url: string): Promise<string> {
         data?.detail ||
         "Erreur Supadata transcript"
     );
+  }
+
+
+  if (Array.isArray(data?.content)) {
+    for (const item of data.content) {
+      if (
+        Number.isFinite(item?.offset) &&
+        Number.isFinite(item?.duration) &&
+        item.offset >= 0 &&
+        item.duration >= 0 &&
+        typeof item.text === "string" &&
+        item.text.trim()
+      ) {
+        segments.push({
+          start: item.offset / 1000,
+          end: (item.offset + item.duration) / 1000,
+          text: item.text.trim()
+        });
+      }
+    }
   }
 
   if (typeof data?.content === "string") return data.content;
@@ -668,8 +691,8 @@ export async function POST(req: Request) {
     try {
       transcript =
         platform === "youtube"
-          ? await transcribeYoutubeWithSupadata(url)
-          : await transcribeVideoUrl(url, isMetaVideo ? transcriptSegments : undefined);
+          ? await transcribeYoutubeWithSupadata(url, transcriptSegments)
+          : await transcribeVideoUrl(url, transcriptSegments);
     } catch (err: any) {
       if (isMetaVideo) {
         return analyzeMetaMetadataOnly(body, language,

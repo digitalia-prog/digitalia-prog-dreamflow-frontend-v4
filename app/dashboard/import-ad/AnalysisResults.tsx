@@ -109,6 +109,7 @@ export type AnalysisResult = {
 type Props = {
   capturedCta?: string;
   videoSrc?: string;
+  youtubeVideoId?: string;
   onPlayerReady?: (ready: boolean) => void;
   result: AnalysisResult;
   fallbackCreativeType?: string;
@@ -160,13 +161,89 @@ export default function AnalysisResults({
   fallbackCreativeType,
   capturedCta,
   videoSrc,
+  youtubeVideoId,
   onPlayerReady,
 }: Props) {
   const videoPlayer = useRef<HTMLVideoElement>(null);
+  const youtubeMount = useRef<HTMLDivElement>(null);
+  const youtubePlayer = useRef<any>(null);
+
+  useEffect(() => {
+    if (!youtubeVideoId || !youtubeMount.current) return;
+
+    let active = true;
+    let ready = false;
+    let failed = false;
+    const host = youtubeMount.current;
+    const w = window as any;
+
+    setVideoReady(false);
+    setPlaybackSecond(0);
+    onPlayerReady?.(false);
+
+    if (!w.YT?.Player &&
+        !document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
+      const script = document.createElement("script");
+      script.src = "https://www.youtube.com/iframe_api";
+      script.async = true;
+      document.head.appendChild(script);
+    }
+
+    const timer = window.setInterval(() => {
+      if (!active || failed) return;
+
+      if (!youtubePlayer.current && w.YT?.Player) {
+        const node = document.createElement("div");
+        host.replaceChildren(node);
+
+        youtubePlayer.current = new w.YT.Player(node, {
+          videoId: youtubeVideoId,
+          width: "100%",
+          height: "100%",
+          playerVars: {
+            playsinline: 1,
+            origin: window.location.origin
+          },
+          events: {
+            onReady: () => {
+              if (!active) return;
+              ready = true;
+              setVideoReady(true);
+              onPlayerReady?.(true);
+            },
+            onError: () => {
+              if (!active) return;
+              failed = true;
+              ready = false;
+              setVideoReady(false);
+              onPlayerReady?.(false);
+            }
+          }
+        });
+      }
+
+      if (ready) {
+        const second = youtubePlayer.current?.getCurrentTime?.();
+        if (Number.isFinite(second)) setPlaybackSecond(second);
+      }
+    }, 250);
+
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      youtubePlayer.current?.destroy?.();
+      youtubePlayer.current = null;
+      host.replaceChildren();
+      onPlayerReady?.(false);
+    };
+  }, [youtubeVideoId, onPlayerReady]);
+
+
   const [playbackSecond, setPlaybackSecond] = useState(0);
   const [videoReady, setVideoReady] = useState(false);
 
   useEffect(() => {
+    if (youtubeVideoId) return;
     const video = videoPlayer.current;
 
     if (!video || !videoSrc) {
@@ -213,10 +290,18 @@ export default function AnalysisResults({
       );
       onPlayerReady?.(false);
     };
-  }, [videoSrc, onPlayerReady]);
+  }, [videoSrc, youtubeVideoId, onPlayerReady]);
 
 
   function seekToSecond(second: number) {
+    if (youtubeVideoId) {
+      if (videoReady && Number.isFinite(second)) {
+        youtubePlayer.current?.seekTo?.(Math.max(0, second), true);
+        setPlaybackSecond(second);
+      }
+      return;
+    }
+
     const video = videoPlayer.current;
     if (!video || !videoReady || !Number.isFinite(second) || !Number.isFinite(video.duration)) return;
     video.currentTime = Math.max(0, Math.min(second, video.duration));
@@ -291,8 +376,13 @@ export default function AnalysisResults({
     </details>
   </Block>
 )}
-      {videoSrc && (
+      {(videoSrc || youtubeVideoId) && (
         <Block title="Video Intelligence · Lecteur synchronisé">
+          {youtubeVideoId ? (
+            <div ref={youtubeMount}
+              className="aspect-video min-h-[200px] w-full overflow-hidden rounded-2xl bg-black"
+            />
+          ) : (
           <video
             ref={videoPlayer}
             src={videoSrc}
@@ -304,6 +394,7 @@ export default function AnalysisResults({
             onTimeUpdate={event => setPlaybackSecond(event.currentTarget.currentTime)}
             className="max-h-[340px] w-full rounded-2xl bg-black"
           />
+          )}
           <p className="mt-3 text-sm text-violet-200">
             Position : {Math.floor(playbackSecond)} s
           </p>

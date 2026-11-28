@@ -185,8 +185,13 @@
       "voir l’offre",
       "voir l'offre",
       "get offer",
-      "see details",
-      "voir les détails",
+      "scopri di più",
+      "acquista ora",
+      "visita il profilo",
+      "voir le profil instagram",
+      "visit instagram profile",
+      "visit profile",
+      "voir le profil",
       "get quote",
       "demander un devis",
       "send message",
@@ -200,6 +205,12 @@
     for (const element of elements) {
       const text = cleanText(element.textContent);
       const lower = text.toLowerCase();
+
+      // Exclure les commandes de la bibliothèque Meta.
+      if (/voir les détails|see ad details|see details|view ad details|view details|vedi dettagli|dettagli dell.inserzione/i.test(lower)) {
+        continue;
+      }
+
 
       if (
         text &&

@@ -1,3 +1,8 @@
+import { reviewCreativeAnalysis } from "@/lib/adniaQualityReview";
+import {
+  analyzeTranscript as analyzeMultimodal,
+  visualEvidenceForAnalysis
+} from "@/lib/adniaVideoAnalysis";
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import { PSYCHOLOGY_ANALYSIS_CORE } from "@/lib/psychologyCore";
@@ -694,7 +699,36 @@ export async function POST(req: Request) {
       return analyzeMetaMetadataOnly(body, language,
         "Aucune transcription ou image décodée n'est accessible pour cette vidéo Meta. Analyse limitée aux données publicitaires capturées.");
     }
-    const analysis = await analyzeTranscript(transcript, language, analysisContext);
+    const transcriptSegments: Array<{start: number; end: number; text: string}> = [];
+
+    const visualContext = visualEvidenceForAnalysis(
+      visualAnalysis,
+      transcriptSegments
+    );
+
+    const firstResult = await analyzeMultimodal({
+      transcript,
+      visualContext,
+      platform: analysisContext.sourcePlatform || platform,
+      product: analysisContext.advertiserName || "",
+      audience: "",
+      notes: JSON.stringify({
+        adText: analysisContext.adText || "",
+        callToAction: analysisContext.callToAction || "",
+        landingPage: analysisContext.landingPage || ""
+      }),
+      language,
+      mode: "CREATOR",
+    });
+
+    const { analysis, qualityReview } = await reviewCreativeAnalysis({
+      openai,
+      analysis: firstResult,
+      transcript,
+      visualContext,
+      transcriptSegments,
+      language: normalizeOutputLanguage(language),
+    });
 
     return NextResponse.json({
       platform,
@@ -702,6 +736,8 @@ export async function POST(req: Request) {
       ...analysis,
       ...visualAnalysis,
       analysisMode: transcript ? "video_audio" : "video_visual",
+      qualityReview,
+      transcriptSegments,
       sourceEvidence: extractDescriptionEvidence(body?.adText),
       transcript,
     });

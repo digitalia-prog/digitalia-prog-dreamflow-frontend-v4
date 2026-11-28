@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import AnalysisResults, { type AnalysisResult } from "./AnalysisResults";
 import SaveCreative from "@/components/SaveCreative";
 import VideoIntelligenceCoverage from "@/components/VideoIntelligenceCoverage";
+import AdPerformanceForVideo from "@/components/AdPerformanceForVideo";
 import { extractDescriptionEvidence } from "@/lib/creativeSourceEvidence";
 
 type CapturedAd = {
@@ -628,6 +629,13 @@ if (!ad) {
           input="extension"
           hasLocalPlayer={false}
           platform={platform}
+        />
+      ) : null}
+      {analysisResult && isVideoCreative ? (
+        <AdPerformanceForVideo
+          key={`meta-ad-data:${ad.libraryId || creativeUrl || sourceUrl || "unknown"}`}
+          videoName={`${ad.advertiserName || "Publicité Meta"}${ad.libraryId ? ` · ID Meta ${ad.libraryId}` : ""}`}
+          analysis={analysisResult}
         />
       ) : null}
       {analysisResult ? (

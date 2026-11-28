@@ -201,9 +201,15 @@ Format :
 }
 `;
 
-  const completion = await openai.chat.completions.create({
+  
+const isMeta = ["meta", "facebook"].includes(platform.toLowerCase());
+
+const requestAnalysis = () => openai.chat.completions.create({
     model: process.env.OPENAI_ANALYSIS_MODEL || "gpt-4.1-mini",
     temperature: 0.5,
+    ...(isMeta
+      ? { response_format: { type: "json_object" as const } }
+      : {}),
     messages: [
       {
         role: "system",
@@ -214,16 +220,50 @@ Tu réponds uniquement en JSON valide complet. Toute la réponse doit être en $
     ],
   });
 
-  const raw = completion.choices[0]?.message?.content || "";
-
   let parsed: any = {};
-  try {
-    parsed = JSON.parse(cleanJsonString(raw));
-  } catch {
-    parsed = {};
+  const maxAttempts = isMeta ? 2 : 1;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const completion = await requestAnalysis();
+    const raw = completion.choices[0]?.message?.content || "";
+
+    try {
+      const candidate = JSON.parse(cleanJsonString(raw));
+
+      if (!candidate || typeof candidate !== "object"
+          || Array.isArray(candidate)) {
+        throw new Error("Invalid JSON object");
+      }
+
+      if (isMeta && (
+        !candidate.summary?.trim() ||
+        !candidate.diagnosticV15 ||
+        completion.choices[0]?.finish_reason === "length"
+      )) {
+        throw new Error("Incomplete strategic analysis");
+      }
+
+      parsed = candidate;
+      console.info("[ADNIA] Analyse recue", {
+        platform, attempt
+      });
+      break;
+
+    } catch {
+      console.error("[ADNIA] Analyse incomplete", {
+        platform,
+        attempt,
+        finishReason: completion.choices[0]?.finish_reason,
+        responseLength: raw.length
+      });
+    }
   }
 
-    const strings = (v: any): string[] => Array.isArray(v) ? v.filter((x: any) => typeof x === "string" && x.trim()).map((x: string) => x.trim()) : [];
+  if (isMeta && !parsed.summary) {
+    parsed.summary = "Analyse strategique indisponible apres deux tentatives. Les observations visuelles restent disponibles.";
+  }
+
+  const strings = (v: any): string[] => Array.isArray(v) ? v.filter((x: any) => typeof x === "string" && x.trim()).map((x: string) => x.trim()) : [];
     return {
       transcript,
       summary: parsed.summary || "Analyse non déterminable avec les éléments reçus.",

@@ -151,6 +151,8 @@ setMounted(true);
   const [message, setMessage] = useState("");
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
   const [forceVideo, setForceVideo] = useState(false);
+  const [extensionPlayerReady, setExtensionPlayerReady] = useState(false);
+
 
   const rawPlatform =
     ad?.sourcePlatform ||
@@ -627,7 +629,7 @@ if (!ad) {
         <VideoIntelligenceCoverage
           result={analysisResult}
           input="extension"
-          hasLocalPlayer={false}
+          hasLocalPlayer={extensionPlayerReady}
           platform={platform}
         />
       ) : null}
@@ -640,6 +642,8 @@ if (!ad) {
       ) : null}
       {analysisResult ? (
         <AnalysisResults
+          capturedCta={ad.callToAction}
+          onPlayerReady={setExtensionPlayerReady}
           videoSrc={isVideoCreative && /^https?:/i.test(creativeUrl) && !isImageUrl(creativeUrl) ? creativeUrl : undefined}
           result={analysisResult}
           fallbackCreativeType={ad.creativeType}

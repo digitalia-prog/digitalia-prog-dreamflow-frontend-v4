@@ -1,8 +1,8 @@
 (() => {
   "use strict";
 
-  const VERSION = "meta-video-safe-v188";
-  const APP_URL = "https://ugcgrowth.io";
+  const VERSION = "meta-v190-cta-clean";
+  const APP_URL = "http://localhost:3000";
   const DYNAMIC_CONTAINER_SELECTOR =
     '[data-testid="ad-library-dynamic-content-container"]';
   const BUTTON_CLASS = "ugc-growth-analyze-button";
@@ -164,79 +164,82 @@
 
   function findCallToAction(container) {
     const ctas = [
-      "acheter",
-      "acheter maintenant",
-      "shop now",
-      "en savoir plus",
-      "learn more",
-      "s’inscrire",
-      "s'inscrire",
-      "sign up",
-      "réserver",
-      "book now",
-      "télécharger",
-      "download",
-      "commander",
-      "order now",
-      "nous contacter",
-      "contact us",
-      "postuler",
-      "apply now",
-      "voir l’offre",
-      "voir l'offre",
-      "get offer",
-      "scopri di più",
-      "acquista ora",
-      "visita il profilo",
-      "voir le profil instagram",
-      "visit instagram profile",
-      "visit profile",
-      "voir le profil",
-      "get quote",
-      "demander un devis",
-      "send message",
-      "envoyer un message",
-    ];
+      "En savoir plus", "Réserver maintenant",
+      "Réserver", "Acheter maintenant", "Acheter",
+      "S'inscrire", "Commander", "Télécharger",
+      "Nous contacter", "Contacter", "Postuler",
+      "Envoyer un message", "Demander un devis",
+      "Obtenir un itinéraire", "Itinéraire",
+      "Voir le profil Instagram", "Voir le profil",
+      "Voir l'offre", "Voir les détails",
+      "Learn more", "Shop now", "Buy now",
+      "Book now", "Sign up", "Download",
+      "Contact us", "Send message", "Get directions",
+      "Get quote", "Apply now", "Order now",
+      "Visit Instagram profile", "Visit profile",
+      "See details", "View details",
+      "Scopri di più", "Acquista ora",
+      "Visita il profilo", "Prenota ora"
+    ].sort((a, b) => b.length - a.length);
 
-    const elements = Array.from(
-      container.querySelectorAll('button, a, [role="button"]')
+    const normalize = value =>
+      cleanText(value).replace(/[’]/g, "'").toLowerCase();
+
+    const elements = container.querySelectorAll(
+      'button, a, [role="button"]'
     );
 
     for (const element of elements) {
-      const text = cleanText(element.textContent);
-      const lower = text.toLowerCase();
+      if (element.closest(`.${WRAPPER_CLASS}`)) continue;
 
-      // Exclure les commandes de la bibliothèque Meta.
-      if (/voir les détails|see ad details|see details|view ad details|view details|vedi dettagli|dettagli dell.inserzione/i.test(lower)) {
+      const text = normalize(element.textContent);
+      const label = normalize(element.getAttribute("aria-label"));
+
+      if (/voir les détails de la publicité|see ad details|view ad details/i.test(text + " " + label)) {
         continue;
       }
 
+      const link = element.closest("a[href]")
+        || element.querySelector("a[href]");
 
-      if (
-        text &&
-        text.length <= 60 &&
-        ctas.some((cta) => lower === cta || lower.includes(cta))
-      ) {
-        return text;
+      const destination = link
+        ? unwrapMetaRedirect(link.getAttribute("href"))
+        : "";
+
+      const landing = findLandingPage(container);
+      const linked = Boolean(landing && destination === landing);
+
+      for (const cta of ctas) {
+        const name = normalize(cta);
+        const exact = text === name || label === name;
+
+        const composite = text.endsWith(name)
+          && (linked || /(?:www\.|https?:\/\/|instagram\.com)/i.test(text));
+
+        if (/^(voir les détails|see details|view details)$/.test(name) && !linked) {
+          continue;
+        }
+
+        if (exact || composite) return cta;
       }
     }
+
     return "";
   }
 
   function findPublishedDate(container) {
     const text = cleanText(container.innerText);
+
     const patterns = [
-      /Diffusion commencée le\s+([^|•]+)/i,
-      /Début de diffusion\s*:?\s*([^|•]+)/i,
-      /Started running on\s+([^|•]+)/i,
-      /Créée le\s+([^|•]+)/i,
-      /Created on\s+([^|•]+)/i,
+      /(?:Début de diffusion|Diffusion commencée|Créée)\s*:?\s*(?:le\s+)?(\d{1,2}\s+[\p{L}.]+\s+\d{4})/iu,
+      /(?:Started running on|Created on)\s+([a-z]+\s+\d{1,2},?\s+\d{4})/i
     ];
 
     for (const pattern of patterns) {
       const match = text.match(pattern);
-      if (match?.[1]) return cleanText(match[1]).slice(0, 100);
+      if (match?.[1]) return match[1];
     }
+
     return "";
   }
 

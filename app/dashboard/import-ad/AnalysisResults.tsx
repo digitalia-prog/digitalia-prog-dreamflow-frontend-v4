@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import VideoIntelligenceTimeline from "@/components/VideoIntelligenceTimeline";
 
@@ -107,7 +107,9 @@ export type AnalysisResult = {
 };
 
 type Props = {
+  capturedCta?: string;
   videoSrc?: string;
+  onPlayerReady?: (ready: boolean) => void;
   result: AnalysisResult;
   fallbackCreativeType?: string;
 };
@@ -156,11 +158,63 @@ function ListBlock({ items }: { items: string[] }) {
 export default function AnalysisResults({
   result,
   fallbackCreativeType,
+  capturedCta,
   videoSrc,
+  onPlayerReady,
 }: Props) {
   const videoPlayer = useRef<HTMLVideoElement>(null);
   const [playbackSecond, setPlaybackSecond] = useState(0);
   const [videoReady, setVideoReady] = useState(false);
+
+  useEffect(() => {
+    const video = videoPlayer.current;
+
+    if (!video || !videoSrc) {
+      setVideoReady(false);
+      onPlayerReady?.(false);
+      return;
+    }
+
+    function syncPlayer() {
+      if (!video) return;
+
+      const ready = video.readyState >= 1
+        && Number.isFinite(video.duration)
+        && video.duration > 0
+        && !video.error;
+
+      setVideoReady(ready);
+      onPlayerReady?.(ready);
+
+      if (Number.isFinite(video.currentTime)) {
+        setPlaybackSecond(video.currentTime);
+      }
+    }
+
+    const events = [
+      "loadedmetadata", "loadeddata",
+      "canplay", "timeupdate",
+      "seeked", "play", "pause",
+      "durationchange", "error"
+    ];
+
+    events.forEach(event =>
+      video.addEventListener(event, syncPlayer)
+    );
+
+    syncPlayer();
+
+    const timer = window.setInterval(syncPlayer, 250);
+
+    return () => {
+      window.clearInterval(timer);
+      events.forEach(event =>
+        video.removeEventListener(event, syncPlayer)
+      );
+      onPlayerReady?.(false);
+    };
+  }, [videoSrc, onPlayerReady]);
+
 
   function seekToSecond(second: number) {
     const video = videoPlayer.current;
@@ -171,6 +225,72 @@ export default function AnalysisResults({
 
   return (
     <section className="mt-8 space-y-6">
+      <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-4">
+{result.videoIntelligenceV16 && (
+  <Block title="Video Intelligence · Rythme visuel de la vidéo">
+    <p className="mb-3 text-sm text-white/60">
+      Évolution du rythme visuel seconde par seconde.
+    </p>
+
+    <div className="overflow-x-auto">
+      <div style={{minWidth: (result.videoIntelligenceV16.samples || []).length * 4}}>
+        <div className="flex h-24 items-end gap-px">
+
+      {(result.videoIntelligenceV16.samples || []).map(sample => (
+        <button key={sample.second}
+          type="button"
+          disabled={!videoReady || sample.changePercent === null}
+          onClick={() => seekToSecond(sample.second)}
+          title={`${sample.second}s : ${sample.changePercent ?? "non mesuré"}%`}
+          className={`min-w-[3px] flex-1 rounded-t-sm ${sample.changePercent === null ? "bg-transparent" : Math.floor(playbackSecond) === sample.second && videoReady ? "bg-fuchsia-300" : "bg-violet-500/70"}`}
+          style={{height: `${Math.max(2, Math.min(100, sample.changePercent ?? 0))}%`}}
+        />
+      ))}
+    </div>
+        <div className="relative mt-2 h-7 border-t border-white/15">
+          {(result.videoIntelligenceV16.samples || []).map((sample, i, all) => {
+            const last = all.length - 1;
+            const ticks = [0, Math.round(last / 4), Math.round(last / 2), Math.round(last * 3 / 4), last];
+
+            if (!ticks.includes(i)) return null;
+
+            return (
+              <span
+                key={sample.second}
+                className="absolute top-2 text-[10px] tabular-nums text-white/60"
+                style={{
+                  left: `${last > 0 ? i / last * 100 : 0}%`,
+                  transform: i === 0 ? "none" : i === last ? "translateX(-100%)" : "translateX(-50%)"
+                }}
+              >
+                {String(Math.floor(sample.second / 60)).padStart(2, "0")}:{String(Math.floor(sample.second % 60)).padStart(2, "0")}
+              </span>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+
+    <p className="mt-3 text-sm text-white/60">
+      Durée : {result.videoIntelligenceV16.durationSeconds ?? "indisponible"} s
+      · Couverture : {result.videoIntelligenceV16.coverageSeconds ?? "indisponible"} s
+    </p>
+
+    <details className="mt-3 text-xs text-white/50">
+      <summary className="cursor-pointer text-violet-300">
+        Comprendre ces données
+      </summary>
+      <p className="mt-2">
+        Mesure des variations visuelles entre images.
+        Ce graphique ne mesure pas la rétention réelle des spectateurs.
+      </p>
+      {(result.videoIntelligenceV16.limitations || []).map((lim, i) => (
+      <p key={i} className="mt-2 text-xs text-white/45">{lim}</p>
+    ))}
+    </details>
+  </Block>
+)}
       {videoSrc && (
         <Block title="Video Intelligence · Lecteur synchronisé">
           <video
@@ -182,7 +302,7 @@ export default function AnalysisResults({
             onLoadedMetadata={() => setVideoReady(true)}
             onError={() => setVideoReady(false)}
             onTimeUpdate={event => setPlaybackSecond(event.currentTarget.currentTime)}
-            className="max-h-[460px] w-full rounded-2xl bg-black"
+            className="max-h-[340px] w-full rounded-2xl bg-black"
           />
           <p className="mt-3 text-sm text-violet-200">
             Position : {Math.floor(playbackSecond)} s
@@ -190,15 +310,21 @@ export default function AnalysisResults({
           {!videoReady && <p className="text-xs text-white/50">Lecteur en attente ou source indisponible.</p>}
         </Block>
       )}
-
-      <div className="rounded-3xl border border-purple-400/20 bg-[#151526] p-6 md:p-8">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+{(result.visualTimeline?.length || result.transcriptSegments?.length || result.transcript) ? (
+        <VideoIntelligenceTimeline scenes={result.visualTimeline} speech={result.transcriptSegments} transcript={result.transcript}
+          currentSecond={videoReady ? playbackSecond : undefined}
+          onSeek={videoReady ? seekToSecond : undefined} />
+      ) : null}
+        </div>
+        <aside className="min-w-0">
+<div className="rounded-3xl border border-purple-400/20 bg-[#151526] p-6 md:p-8">
+        <div className="flex flex-col gap-4 ">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.22em] text-purple-400">
               Creative Intelligence
             </p>
             <h2 className="mt-2 text-2xl font-bold text-white">
-              Diagnostic créatif · données disponibles
+              Diagnostic publicitaire
             </h2>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-white/55">
               Analyse du transcript, du contexte transmis par l’extension et, si
@@ -232,8 +358,8 @@ export default function AnalysisResults({
           </div>
         ) : null}
 
-        <div className="mt-7 grid gap-4 lg:grid-cols-2">
-          <article className="rounded-2xl border border-white/10 bg-black/15 p-5 lg:col-span-2">
+        <div className="mt-7 grid gap-4 grid-cols-1">
+          <article className="rounded-2xl border border-white/10 bg-black/15 p-5 col-span-1">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-purple-300">
               Résumé stratégique
             </p>
@@ -260,7 +386,66 @@ export default function AnalysisResults({
             </p>
           </article>
 
-          <article className="rounded-2xl border border-white/10 bg-black/15 p-5 lg:col-span-2">
+
+          <article className="rounded-2xl border border-violet-400/30 bg-violet-500/[0.06] p-5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-violet-300">
+              CTA · Appel à l’action
+            </p>
+
+            <div className="mt-4 space-y-3 text-sm text-white/80">
+
+              <div>
+                <p className="text-xs text-white/50">Bouton publicitaire</p>
+                <p className="mt-1 font-semibold">
+                  {capturedCta?.match(/voir le profil instagram$/i)?.[0]
+                    || capturedCta
+                    || "Non détecté"}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-xs text-white/50">Description publicitaire</p>
+                {result.sourceEvidence?.descriptionCtas?.length
+                  ? result.sourceEvidence.descriptionCtas.map((text, i) => (
+                      <p key={i} className="mt-1">{text}</p>
+                    ))
+                  : <p className="mt-1">Non confirmé</p>}
+              </div>
+
+              <div>
+                <p className="text-xs text-white/50">CTA visible dans la vidéo</p>
+                <p className="mt-1">
+                  {result.ctaAnalysis?.evidenceSource === "visual"
+                    && result.ctaAnalysis?.text
+                    && ["explicit", "implicit"].includes(result.ctaAnalysis.status || "")
+                    ? result.ctaAnalysis.text
+                    : "Non confirmé dans les captures"}
+                </p>
+                {result.ctaAnalysis?.evidenceSource === "visual"
+                  && result.ctaAnalysis?.timecode && (
+                    <p className="mt-1 text-violet-300">{result.ctaAnalysis.timecode}</p>
+                  )}
+              </div>
+
+              <div>
+                <p className="text-xs text-white/50">CTA prononcé</p>
+                <p className="mt-1">
+                  {result.ctaAnalysis?.evidenceSource === "audio"
+                    && result.ctaAnalysis?.text
+                    && ["explicit", "implicit"].includes(result.ctaAnalysis.status || "")
+                    ? result.ctaAnalysis.text
+                    : result.transcript?.match(/rendez-vous\s+(?:au|dans\s+le)\s+magasin[^.!?\n]{1,100}/i)?.[0]
+                      || (result.ctaAnalysis?.evidenceSource === "audio"
+                        && ["implicit", "explicit"].includes(result.ctaAnalysis.status || "")
+                        ? "Appel oral identifié — formulation non confirmée"
+                        : "Non confirmé")}
+                </p>
+              </div>
+
+            </div>
+          </article>
+
+<article className="rounded-2xl border border-white/10 bg-black/15 p-5 col-span-1">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-violet-300">
               Structure de la publicité
             </p>
@@ -270,14 +455,10 @@ export default function AnalysisResults({
           </article>
         </div>
       </div>
+        </aside>
+      </div>
 
-      {(result.visualTimeline?.length || result.transcriptSegments?.length || result.transcript) ? (
-        <VideoIntelligenceTimeline scenes={result.visualTimeline} speech={result.transcriptSegments} transcript={result.transcript}
-          currentSecond={videoReady ? playbackSecond : undefined}
-          onSeek={videoReady ? seekToSecond : undefined} />
-      ) : null}
-
-      <article className="rounded-3xl border border-cyan-400/20 bg-[#121826] p-6 md:p-8">
+<article className="rounded-3xl border border-cyan-400/20 bg-[#121826] p-6 md:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">
@@ -443,33 +624,7 @@ export default function AnalysisResults({
           </div>
         </article>
       ) : null}
-    
-{result.videoIntelligenceV16 && (
-  <Block title="Video Intelligence · Mesures techniques à 1 Hz">
-    <p className="mb-3 text-sm text-white/60">
-      Variation de pixels mesurée, et non rétention publicitaire.
-    </p>
-    <div className="flex h-24 items-end gap-px overflow-x-auto">
-      {(result.videoIntelligenceV16.samples || []).map(sample => (
-        <button key={sample.second}
-          type="button"
-          disabled={!videoReady || sample.changePercent === null}
-          onClick={() => seekToSecond(sample.second)}
-          title={`${sample.second}s : ${sample.changePercent ?? "non mesuré"}%`}
-          className={`min-w-[3px] flex-1 rounded-t-sm ${sample.changePercent === null ? "bg-transparent" : Math.floor(playbackSecond) === sample.second && videoReady ? "bg-fuchsia-300" : "bg-violet-500/70"}`}
-          style={{height: `${Math.max(2, Math.min(100, sample.changePercent ?? 0))}%`}}
-        />
-      ))}
-    </div>
-    <p className="mt-3 text-sm text-white/60">
-      Durée : {result.videoIntelligenceV16.durationSeconds ?? "indisponible"} s
-      · Couverture : {result.videoIntelligenceV16.coverageSeconds ?? "indisponible"} s
-    </p>
-    {(result.videoIntelligenceV16.limitations || []).map((lim, i) => (
-      <p key={i} className="mt-2 text-xs text-white/45">{lim}</p>
-    ))}
-  </Block>
-)}
+
 {result.qualityReview && (
               <Block title="Contrôle qualité · seconde lecture">
                 <div className="space-y-3 text-sm text-white/75">
@@ -519,7 +674,7 @@ export default function AnalysisResults({
                           <div className="mt-3 border-t border-violet-300/15 pt-3 text-xs text-white/65">
                             <p><strong>Extrait retrouvé dans les sources</strong> · {test.verifiedEvidence.source === "audio" ? "paroles transcrites" : "observation de capture IA échantillonnée"} · {test.verifiedEvidence.timecode}</p>
                             <p className="mt-1 italic">« {test.verifiedEvidence.excerpt} »</p>
-                            
+
                           </div>
                         ) : <p className="mt-3 text-xs text-white/40">Aucun extrait horodaté confirmé pour cette variante. Hypothèse créative à tester.</p>}
                       </div>

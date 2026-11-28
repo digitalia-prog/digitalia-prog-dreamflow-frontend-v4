@@ -107,11 +107,14 @@ function normalizeAnalysis(parsed: any) {
   };
 }
 
-async function transcribeVideoUrl(url: string): Promise<string> {
+async function transcribeVideoUrl(
+  url: string,
+  segments?: Array<{start: number; end: number; text: string}>
+): Promise<string> {
   const res = await fetch(`${VIDEO_WORKER_URL}/transcribe`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ url }),
+    body: JSON.stringify({ url, includeSegments: Boolean(segments) }),
   });
 
   const data = await res.json().catch(() => null);
@@ -127,6 +130,26 @@ async function transcribeVideoUrl(url: string): Promise<string> {
     }
 
     throw new Error(error);
+  }
+
+  
+  if (segments && Array.isArray(data?.transcriptSegments)) {
+    for (const part of data.transcriptSegments) {
+      if (
+        Number.isFinite(part?.start) &&
+        Number.isFinite(part?.end) &&
+        part.start >= 0 &&
+        part.end >= part.start &&
+        typeof part.text === "string" &&
+        part.text.trim()
+      ) {
+        segments.push({
+          start: part.start,
+          end: part.end,
+          text: part.text.trim()
+        });
+      }
+    }
   }
 
   return data?.transcript || "";
@@ -639,13 +662,14 @@ export async function POST(req: Request) {
       );
     }
 
+    const transcriptSegments: Array<{start: number; end: number; text: string}> = [];
     let transcript = "";
 
     try {
       transcript =
         platform === "youtube"
           ? await transcribeYoutubeWithSupadata(url)
-          : await transcribeVideoUrl(url);
+          : await transcribeVideoUrl(url, isMetaVideo ? transcriptSegments : undefined);
     } catch (err: any) {
       if (isMetaVideo) {
         return analyzeMetaMetadataOnly(body, language,
@@ -699,7 +723,7 @@ export async function POST(req: Request) {
       return analyzeMetaMetadataOnly(body, language,
         "Aucune transcription ou image décodée n'est accessible pour cette vidéo Meta. Analyse limitée aux données publicitaires capturées.");
     }
-    const transcriptSegments: Array<{start: number; end: number; text: string}> = [];
+    
 
     const visualContext = visualEvidenceForAnalysis(
       visualAnalysis,

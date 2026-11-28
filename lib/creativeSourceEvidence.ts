@@ -38,6 +38,17 @@ export function extractDescriptionEvidence(rawText: unknown): DescriptionEvidenc
 
   const candidates: string[] = [];
   const patterns = [
+    /\binfos\s*(?:&|et)\s*réservations\b/giu,
+
+    /\bdécouvrez\s+(?:le|notre)\s+magasin(?:\s+d['’]usine)?/giu,
+
+    /\bappelez(?:\s+nous)?(?:\s+le)?\s+0[1-9](?:[ .-]?\d{2}){4}/giu,
+    /\bcontactez[- ]nous[.!?]?/giu,
+
+    /\bscopri\s+di\s+più(?:\s+sul\s+nostro\s+profilo)?[.!?]?/giu,
+    /\bvisita\s+il\s+nostro\s+profilo[.!?]?/giu,
+    /\bvisit\s+our\s+(?:instagram\s+)?profile[.!?]?/giu,
+
     /\bregarder\s+(?:le\s+film\s+)?sur\s+[\p{L}\p{N}][\p{L}\p{N}' -]{1,42}(?=\s*[:.!?]|\s+https?:\/\/|$)/giu,
     /\babonne[- ]toi\s+à\s+la\s+chaîne(?:\s+YouTube)?\s+de\s+[\p{L}\p{N}][\p{L}\p{N}' -]{1,42}(?=\s*[:.!?]|\s+https?:\/\/|$)/giu,
     /\babonnez[- ]vous\s+à\s+la\s+chaîne(?:\s+YouTube)?\s+de\s+[\p{L}\p{N}][\p{L}\p{N}' -]{1,42}(?=\s*[:.!?]|\s+https?:\/\/|$)/giu,

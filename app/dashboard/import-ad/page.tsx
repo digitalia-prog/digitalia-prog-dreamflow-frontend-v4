@@ -640,6 +640,7 @@ if (!ad) {
       ) : null}
       {analysisResult ? (
         <AnalysisResults
+          videoSrc={isVideoCreative && /^https?:/i.test(creativeUrl) && !isImageUrl(creativeUrl) ? creativeUrl : undefined}
           result={analysisResult}
           fallbackCreativeType={ad.creativeType}
         />

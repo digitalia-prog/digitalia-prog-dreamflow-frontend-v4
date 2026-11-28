@@ -1,4 +1,5 @@
 "use client";
+import { useRef, useState } from "react";
 
 import VideoIntelligenceTimeline from "@/components/VideoIntelligenceTimeline";
 
@@ -106,6 +107,7 @@ export type AnalysisResult = {
 };
 
 type Props = {
+  videoSrc?: string;
   result: AnalysisResult;
   fallbackCreativeType?: string;
 };
@@ -154,9 +156,41 @@ function ListBlock({ items }: { items: string[] }) {
 export default function AnalysisResults({
   result,
   fallbackCreativeType,
+  videoSrc,
 }: Props) {
+  const videoPlayer = useRef<HTMLVideoElement>(null);
+  const [playbackSecond, setPlaybackSecond] = useState(0);
+  const [videoReady, setVideoReady] = useState(false);
+
+  function seekToSecond(second: number) {
+    const video = videoPlayer.current;
+    if (!video || !videoReady || !Number.isFinite(second) || !Number.isFinite(video.duration)) return;
+    video.currentTime = Math.max(0, Math.min(second, video.duration));
+    setPlaybackSecond(video.currentTime);
+  }
+
   return (
     <section className="mt-8 space-y-6">
+      {videoSrc && (
+        <Block title="Video Intelligence · Lecteur synchronisé">
+          <video
+            ref={videoPlayer}
+            src={videoSrc}
+            controls
+            playsInline
+            preload="metadata"
+            onLoadedMetadata={() => setVideoReady(true)}
+            onError={() => setVideoReady(false)}
+            onTimeUpdate={event => setPlaybackSecond(event.currentTarget.currentTime)}
+            className="max-h-[460px] w-full rounded-2xl bg-black"
+          />
+          <p className="mt-3 text-sm text-violet-200">
+            Position : {Math.floor(playbackSecond)} s
+          </p>
+          {!videoReady && <p className="text-xs text-white/50">Lecteur en attente ou source indisponible.</p>}
+        </Block>
+      )}
+
       <div className="rounded-3xl border border-purple-400/20 bg-[#151526] p-6 md:p-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -238,7 +272,9 @@ export default function AnalysisResults({
       </div>
 
       {(result.visualTimeline?.length || result.transcriptSegments?.length || result.transcript) ? (
-        <VideoIntelligenceTimeline scenes={result.visualTimeline} speech={result.transcriptSegments} transcript={result.transcript} />
+        <VideoIntelligenceTimeline scenes={result.visualTimeline} speech={result.transcriptSegments} transcript={result.transcript}
+          currentSecond={videoReady ? playbackSecond : undefined}
+          onSeek={videoReady ? seekToSecond : undefined} />
       ) : null}
 
       <article className="rounded-3xl border border-cyan-400/20 bg-[#121826] p-6 md:p-8">
@@ -415,9 +451,12 @@ export default function AnalysisResults({
     </p>
     <div className="flex h-24 items-end gap-px overflow-x-auto">
       {(result.videoIntelligenceV16.samples || []).map(sample => (
-        <div key={sample.second}
+        <button key={sample.second}
+          type="button"
+          disabled={!videoReady || sample.changePercent === null}
+          onClick={() => seekToSecond(sample.second)}
           title={`${sample.second}s : ${sample.changePercent ?? "non mesuré"}%`}
-          className="min-w-[3px] flex-1 rounded-t-sm bg-violet-500/70"
+          className={`min-w-[3px] flex-1 rounded-t-sm ${sample.changePercent === null ? "bg-transparent" : Math.floor(playbackSecond) === sample.second && videoReady ? "bg-fuchsia-300" : "bg-violet-500/70"}`}
           style={{height: `${Math.max(2, Math.min(100, sample.changePercent ?? 0))}%`}}
         />
       ))}

@@ -3,6 +3,32 @@
 import VideoIntelligenceTimeline from "@/components/VideoIntelligenceTimeline";
 
 export type AnalysisResult = {
+  diagnosticV15?: {
+    objective?: string;
+    synopsis?: string;
+    facts?: string[];
+    hypotheses?: string[];
+    ctaType?: string;
+    ctaEvidence?: string;
+    recommendations?: string[];
+    tests?: Array<{variant?: string; hypothesis?: string; change?: string; whatToObserve?: string; verifiedEvidence?: {source:"audio"|"visual";excerpt:string;timecode:string} | null}>;
+    limitations?: string[];
+  } | null;
+  videoIntelligenceV16?: {
+    version?: string; durationSeconds?: number; coverageSeconds?: number;
+    videoWidth?: number | null; videoHeight?: number | null;
+    frameRate?: number | null; hasAudio?: boolean | null;
+    meanChangePercent?: number | null; samplingHz?: number;
+    samples?: Array<{second:number;changePercent:number|null}>;
+    limitations?: string[];
+  };
+  qualityReview?: {
+    status: "reviewed" | "unavailable";
+    notes?: string[];
+    anchors?: Array<{claim:string;source:"visual"|"audio";timecode:string;excerpt:string}>;
+    coverage?: string;
+  };
+
   analysisMode?: "image" | "metadata_only" | "video_audio" | "video_visual";
   transcript?: string;
   transcriptSegments?: Array<{start:number;end:number;text:string}>;
@@ -101,6 +127,27 @@ function Card({ title, items }: { title: string; items?: string[] }) {
         ))}
       </div>
     </article>
+  );
+}
+
+
+function Block({ title, children }: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <article className="rounded-3xl border border-white/10 bg-[#151526] p-6">
+      <h3 className="mb-4 text-lg font-semibold text-white">{title}</h3>
+      {children}
+    </article>
+  );
+}
+
+function ListBlock({ items }: { items: string[] }) {
+  return (
+    <ul className="space-y-2">
+      {items.map((item, i) => <li key={i}>{item}</li>)}
+    </ul>
   );
 }
 
@@ -360,6 +407,89 @@ export default function AnalysisResults({
           </div>
         </article>
       ) : null}
-    </section>
+    
+{result.videoIntelligenceV16 && (
+  <Block title="Video Intelligence · Mesures techniques à 1 Hz">
+    <p className="mb-3 text-sm text-white/60">
+      Variation de pixels mesurée, et non rétention publicitaire.
+    </p>
+    <div className="flex h-24 items-end gap-px overflow-x-auto">
+      {(result.videoIntelligenceV16.samples || []).map(sample => (
+        <div key={sample.second}
+          title={`${sample.second}s : ${sample.changePercent ?? "non mesuré"}%`}
+          className="min-w-[3px] flex-1 rounded-t-sm bg-violet-500/70"
+          style={{height: `${Math.max(2, Math.min(100, sample.changePercent ?? 0))}%`}}
+        />
+      ))}
+    </div>
+    <p className="mt-3 text-sm text-white/60">
+      Durée : {result.videoIntelligenceV16.durationSeconds ?? "indisponible"} s
+      · Couverture : {result.videoIntelligenceV16.coverageSeconds ?? "indisponible"} s
+    </p>
+    {(result.videoIntelligenceV16.limitations || []).map((lim, i) => (
+      <p key={i} className="mt-2 text-xs text-white/45">{lim}</p>
+    ))}
+  </Block>
+)}
+{result.qualityReview && (
+              <Block title="Contrôle qualité · seconde lecture">
+                <div className="space-y-3 text-sm text-white/75">
+                  <p className="font-semibold text-violet-200">{result.qualityReview.status === "reviewed"
+                    ? "Relecture de cohérence IA effectuée"
+                    : "Relecture supplémentaire indisponible"}</p>
+                  <p className="text-xs text-white/50">Une seconde lecture IA peut réduire les contradictions, mais ne prouve ni l'authenticité des événements ni les performances publicitaires.</p>
+                  {!!result.qualityReview.notes?.length && (
+                    <details className="rounded-xl border border-white/10 bg-white/[0.025] p-3">
+                      <summary className="cursor-pointer text-xs font-semibold text-white/70">
+                        Vérifications et réserves ({result.qualityReview.notes.length})
+                      </summary>
+                      <div className="mt-3"><ListBlock items={result.qualityReview.notes} /></div>
+                    </details>
+                  )}
+                  {!!result.qualityReview.anchors?.length && <div className="space-y-2">
+                    <p className="text-sm font-semibold text-white/80">Extraits retrouvés dans les sources</p>
+                    {result.qualityReview.anchors.map((item, i) => (
+                      <div key={`${item.timecode}-${i}`} className="rounded-xl border border-white/10 bg-white/[0.025] p-3 text-xs text-white/70">
+                        <p className="text-violet-200">{item.source === "visual" ? "Image échantillonnée" : "Paroles"}{item.timecode ? ` · ${item.timecode}` : " · horodatage non confirmé"}</p>
+                        <p className="mt-1">{item.claim}</p>
+                        <p className="mt-1 italic text-white/50">« {item.excerpt} »</p>
+                      </div>
+                    ))}
+                  </div>}
+                </div>
+              </Block>
+            )}
+            {result.diagnosticV15 && (
+              <Block title="Diagnostic unifié · Audio + visuel">
+                <div className="space-y-4 text-sm leading-6 text-white/75">
+                  <p className="text-xs text-violet-300">Synthèse fondée sur les déclarations audio et les captures IA échantillonnées, distinctes des mesures techniques à 1 Hz. Les faits racontés ne sont pas vérifiés indépendamment ; aucune performance réelle n'est déduite des images.</p>
+                  {result.diagnosticV15.objective && <p><strong>Objectif probable :</strong> {result.diagnosticV15.objective}</p>}
+                  {result.diagnosticV15.synopsis && <p><strong>Lecture d'ensemble :</strong> {result.diagnosticV15.synopsis}</p>}
+                  {!!result.diagnosticV15.facts?.length && <div><strong>Éléments observables ou déclarés</strong><ListBlock items={result.diagnosticV15.facts} /></div>}
+                  {!!result.diagnosticV15.hypotheses?.length && <div><strong>Hypothèses psychologiques (à vérifier)</strong><ListBlock items={result.diagnosticV15.hypotheses} /></div>}
+                  {(result.diagnosticV15.ctaType || result.diagnosticV15.ctaEvidence) && <p><strong>Appel à l'action · {result.diagnosticV15.ctaType || "non déterminé"} :</strong> {result.diagnosticV15.ctaEvidence || "Non vérifiable."}</p>}
+                  {!!result.diagnosticV15.recommendations?.length && <div><strong>Améliorations fondées sur le contenu</strong><ListBlock items={result.diagnosticV15.recommendations} /></div>}
+                  {!!result.diagnosticV15.tests?.length && <div className="grid gap-3 md:grid-cols-2">
+                    {result.diagnosticV15.tests.map((test, i) => (
+                      <div key={`${test.variant || "test"}-${i}`} className="rounded-xl border border-violet-400/20 bg-violet-500/[0.05] p-4">
+                        <p className="font-semibold text-violet-200">Version {test.variant || (i === 0 ? "A" : "B")}</p>
+                        {test.hypothesis && <p><strong>Hypothèse :</strong> {test.hypothesis}</p>}
+                        {test.change && <p><strong>Modification :</strong> {test.change}</p>}
+                        {test.whatToObserve && <p><strong>À mesurer après diffusion :</strong> {test.whatToObserve}</p>}
+                        {test.verifiedEvidence?.timecode ? (
+                          <div className="mt-3 border-t border-violet-300/15 pt-3 text-xs text-white/65">
+                            <p><strong>Extrait retrouvé dans les sources</strong> · {test.verifiedEvidence.source === "audio" ? "paroles transcrites" : "observation de capture IA échantillonnée"} · {test.verifiedEvidence.timecode}</p>
+                            <p className="mt-1 italic">« {test.verifiedEvidence.excerpt} »</p>
+                            
+                          </div>
+                        ) : <p className="mt-3 text-xs text-white/40">Aucun extrait horodaté confirmé pour cette variante. Hypothèse créative à tester.</p>}
+                      </div>
+                    ))}
+                  </div>}
+                  {!!result.diagnosticV15.limitations?.length && <div><strong>Limites et points non vérifiés</strong><ListBlock items={result.diagnosticV15.limitations} /></div>}
+                </div>
+              </Block>
+            )}
+            </section>
   );
 }

@@ -1,4 +1,4 @@
-import { reviewCreativeAnalysis } from "@/lib/adniaQualityReview";
+import { reviewCreativeAnalysis, safeFirstAnalysis } from "@/lib/adniaQualityReview";
 import {
   analyzeTranscript as analyzeMultimodal,
   visualEvidenceForAnalysis
@@ -99,7 +99,7 @@ function normalizeAnalysis(parsed: any) {
     similarAngles: asStringArray(parsed?.similarAngles),
     scriptPrompt: parsed?.scriptPrompt || "",
     // Conservé pour compatibilité avec les anciennes analyses, mais jamais inventé.
-    viralScore: typeof parsed?.viralScore === "string" ? parsed.viralScore.trim() : "",
+    viralScore: "",
     whyItWorks: asStringArray(parsed?.whyItWorks),
     howToBeat: asStringArray(parsed?.howToBeat),
     adsAngles: asStringArray(parsed?.adsAngles),
@@ -333,113 +333,6 @@ async function analyzeVideoVisuallySafe(
   }
 }
 
-async function analyzeTranscript(
-  transcript: string,
-  language: string,
-  context: AnalysisContext = {}
-) {
-  const outputLanguage = normalizeOutputLanguage(language);
-
-  const prompt = `
-Analyse ce contenu vidéo, qui peut être une publicité, un extrait de film, une interview ou un contenu non commercial.
-
-RÈGLE LANGUE OBLIGATOIRE :
-- La vidéo peut être dans n'importe quelle langue.
-- Tu dois retourner toute l'analyse finale en ${outputLanguage}.
-- Si le transcript est dans une autre langue, traduis le sens avant d'écrire l'analyse.
-- IMPORTANT : ne traduis, ne réécris et ne corriges jamais le transcript source. La langue choisie concerne uniquement l’analyse, pas la transcription.
-- Tous les champs JSON doivent être rédigés en ${outputLanguage}.
-- Ne mélange pas les langues.
-- Si la langue demandée est English, aucun champ ne doit rester en français sauf noms propres ou citations nécessaires.
-
-Transcript :
-${transcript}
-
-CONTEXTE PUBLICITAIRE CAPTURÉ :
-- Plateforme : ${context.sourcePlatform || "Non détectée"}
-- Annonceur : ${context.advertiserName || "Non détecté"}
-- Texte publicitaire : ${context.adText || "Non détecté"}
-- Appel à l’action : ${context.callToAction || "Non détecté"}
-- Landing page : ${context.landingPage || "Non détectée"}
-- ID publicitaire : ${context.libraryId || "Non détecté"}
-- Type de créatif : ${context.creativeType || "Non détecté"}
-- Site(s) cités dans la description (NON vérifiés comme annonceur) : ${extractDescriptionEvidence(context.adText).websiteMentions.join(", ") || "Aucun"}
-- CTA dans la description (NON vérifiés dans la vidéo) : ${extractDescriptionEvidence(context.adText).descriptionCtas.join(" ; ") || "Aucun"}
-
-RÈGLE D’ANALYSE :
-- À cette étape, tu analyses UNIQUEMENT le transcript et les métadonnées capturées. Tu ne dois jamais prétendre avoir vu les images de la vidéo.
-- Si la transcription contient seulement de la musique, des silences ou très peu de paroles, utilise uniquement les métadonnées réellement fournies.
-- Ne conclus jamais qu’un CTA, une preuve visuelle, un produit, un texte à l’écran ou un élément de montage existe si cette information n’est pas explicitement présente dans le transcript ou les métadonnées.
-- Distingue clairement ce qui vient de l’audio et ce qui vient des métadonnées.
-- Identifie d'abord le type de contenu et l'intention probable ; ne qualifie pas automatiquement un extrait de film ou une interview de publicité UGC.
-- Un CTA figurant dans une description n'est PAS un CTA vu ou entendu dans la vidéo. Distingue leurs provenances.
-- Un site cité dans la description est un indice de marque ou de destination, PAS une preuve de l'identité de l'annonceur. Ne prétends jamais avoir vérifié l'annonceur.
-- Si le contenu est un extrait de film ou une bande-annonce, analyse l'intention probable de promouvoir le film (si étayée par le contexte). NE recommande PAS par réflexe un témoignage d'expert, une preuve sociale ou un CTA de vente ; propose des tests adaptés au film (accroche dramatique, carton titre, destination explicitement citée, rythme) et seulement lorsque pertinent.
-- Une personne filmée en train de parler n'est pas automatiquement un témoignage UGC commercial.
-- N'utilise pas l'expression « La vidéo montre » en l'absence de captures réellement accessibles. Ne présente pas de conclusions sur le montage, la lumière, les personnes visibles, ni les expressions faciales en analyse transcript-only.
-- Formule les effets de curiosité, de confiance et d'engagement comme des hypothèses, pas des comportements mesurés.
-- N'affirme jamais que la vidéo retient l'attention ou convertit : sans métriques, exprime seulement des hypothèses créatives.
-- N'invente ni autorité, ni urgence, ni impact psychologique certain sans indice précis dans les sources.
-- N’invente aucune métrique de performance : CTR, rétention, ROAS, conversion, vues ou benchmark.
-
-${PSYCHOLOGY_ANALYSIS_CORE}
-
-IMPORTANT :
-- Ne remplis un champ que si les éléments disponibles permettent de le justifier. Sinon indique qu’il n’est pas déterminable.
-- N’invente jamais de score, CTA, preuve, texte à l’écran, métrique ou comportement visuel.
-- Le champ viralScore doit rester vide : aucune donnée de performance réelle ne permet de calculer un score viral.
-- psychology doit contenir les mécanismes psychologiques réellement détectés et leur effet concret
-- whyItWorks doit présenter des hypothèses à tester, jamais des performances constatées
-- JSON uniquement
-- Tous les textes doivent être en ${outputLanguage}
-
-{
-  "summary": "",
-  "hook": "",
-  "structure": "",
-  "angle": "",
-  "psychology": ["", ""],
-  "strengths": ["", ""],
-  "weaknesses": ["", ""],
-  "recreateIdeas": ["", ""],
-  "similarHooks": ["", ""],
-  "similarAngles": ["", ""],
-  "scriptPrompt": "",
-  "viralScore": "",
-  "whyItWorks": ["", ""],
-  "howToBeat": ["", ""],
-  "adsAngles": ["", ""],
-  "creativeType": ""
-}
-`;
-
-  const completion = await openai.chat.completions.create({
-    model: process.env.OPENAI_ANALYSIS_MODEL || "gpt-4.1-mini",
-    temperature: 0.2,
-    messages: [
-      {
-        role: "system",
-        content: `${PSYCHOLOGY_ANALYSIS_CORE}
-JSON complet uniquement. Toute la réponse doit être en ${outputLanguage}.`,
-      },
-      { role: "user", content: prompt },
-    ],
-  });
-
-  const raw = completion.choices[0]?.message?.content || "";
-
-  let parsed: any;
-
-  try {
-    parsed = JSON.parse(cleanJsonString(raw));
-  } catch {
-    parsed = {};
-  }
-
-  return normalizeAnalysis(parsed);
-}
-
-
 async function downloadImageAsDataUrl(imageUrl: string): Promise<string> {
   const response = await fetch(imageUrl, {
     method: "GET",
@@ -494,7 +387,7 @@ async function analyzeImageAd(body: any, language: string) {
   const imageDataUrl = await downloadImageAsDataUrl(imageUrl);
 
   const prompt = `
-Analyse cette publicité statique importée depuis Meta Ads Library.
+Analyse cette image publicitaire statique provenant de la plateforme déclarée. Ne suppose ni sa provenance ni les effets sur le public.
 
 Toute l'analyse doit être en ${outputLanguage}.
 Retourne uniquement un JSON valide.
@@ -520,7 +413,7 @@ Analyse :
 - angles similaires
 - prompt de script
 - aucun score viral ni performance réelle en l’absence de métriques
-- pourquoi cela fonctionne
+- procédés créatifs directement observables, sans prédiction de résultat
 - comment faire mieux
 - angles publicitaires
 - type de créatif
@@ -583,7 +476,7 @@ Tu analyses aussi les éléments visuels réellement présents dans l’image. J
     parsed = {};
   }
 
-  return normalizeAnalysis(parsed);
+  return safeFirstAnalysis(normalizeAnalysis(parsed));
 }
 
 
@@ -620,11 +513,11 @@ function metaAnalysisContext(body: any): AnalysisContext {
 async function analyzeMetaMetadataOnly(body: any, language: string, reason: string) {
   // Aucun transcript audio fictif: seule la description publicitaire est utilisée.
   const context = metaAnalysisContext(body);
-  const analysis = String(context.adText || "").trim()
-    ? await analyzeTranscript("", language, context)
+  const analysis = String(context.adText || context.callToAction || "").trim()
+    ? safeFirstAnalysis(await analyzeMultimodal({ transcript: "", platform: context.sourcePlatform || "meta", product: context.advertiserName || "", audience: "", notes: JSON.stringify(context), language, mode: "CREATOR" }))
     : normalizeAnalysis({});
   return NextResponse.json({
-    platform: "meta",
+    platform: context.sourcePlatform || "meta",
     language: normalizeOutputLanguage(language),
     ...analysis,
     creativeType: context.creativeType,
@@ -694,34 +587,9 @@ export async function POST(req: Request) {
           ? await transcribeYoutubeWithSupadata(url, transcriptSegments)
           : await transcribeVideoUrl(url, transcriptSegments);
     } catch (err: any) {
-      if (isMetaVideo) {
-        return analyzeMetaMetadataOnly(body, language,
-          "La vidéo Meta a été détectée, mais sa récupération ou sa transcription a échoué. Seul le texte publicitaire est exploitable.");
-      }
-      if (err.isAntiBot) {
-        return NextResponse.json(
-          {
-            error: "Vidéo bloquée par la plateforme. Utilise l'upload.",
-            fallback: "upload",
-          },
-          { status: 422 }
-        );
-      }
-
-      return NextResponse.json(
-        {
-          error: err.message || "Erreur analyse vidéo",
-          fallback: platform === "youtube" ? "youtube_error" : "upload",
-        },
-        { status: 500 }
-      );
-    }
-
-    if (!transcript && !isMetaVideo) {
-      return NextResponse.json(
-        { error: "Transcript vide. Upload la vidéo.", fallback: platform === "youtube" ? "youtube_error" : "upload" },
-        { status: 422 }
-      );
+      console.warn("ADNIA_AUDIO_UNAVAILABLE", { platform, errorName: err instanceof Error ? err.name : "UnknownError" });
+      transcript = "";
+      transcriptSegments.length = 0;
     }
 
     const analysisContext: AnalysisContext = isMetaAd
@@ -742,9 +610,12 @@ export async function POST(req: Request) {
       language,
       analysisContext
     );
-    if (!transcript && !visualAnalysis.visualAnalysisAvailable && isMetaVideo) {
-      return analyzeMetaMetadataOnly(body, language,
-        "Aucune transcription ou image décodée n'est accessible pour cette vidéo Meta. Analyse limitée aux données publicitaires capturées.");
+    if (!transcript.trim() && !visualAnalysis.visualAnalysisAvailable) {
+      if (String(analysisContext.adText || "").trim() || String(analysisContext.callToAction || "").trim()) {
+        return analyzeMetaMetadataOnly({ ...body, sourcePlatform: analysisContext.sourcePlatform || platform }, language,
+          "Aucune parole ni image vidéo décodée. Analyse limitée aux métadonnées publicitaires capturées.");
+      }
+      return NextResponse.json({ error: "Aucune parole ni image vidéo accessible. Importe le fichier vidéo.", fallback: "upload" }, { status: 422 });
     }
     
 
@@ -754,6 +625,7 @@ export async function POST(req: Request) {
     );
 
     const firstResult = await analyzeMultimodal({
+      transcriptSegments,
       transcript,
       visualContext,
       platform: analysisContext.sourcePlatform || platform,
@@ -774,11 +646,12 @@ export async function POST(req: Request) {
       transcript,
       visualContext,
       transcriptSegments,
+      sourceContext: JSON.stringify(analysisContext),
       language: normalizeOutputLanguage(language),
     });
 
     return NextResponse.json({
-      platform,
+      platform: analysisContext.sourcePlatform || platform,
       language: normalizeOutputLanguage(language),
       ...analysis,
       ...visualAnalysis,

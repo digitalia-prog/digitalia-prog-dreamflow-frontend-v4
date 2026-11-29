@@ -682,7 +682,7 @@ export default function AnalyzeUploadPage() {
                               </button>
                             )}
                           </div>
-                        ) : <p className="mt-3 text-xs text-white/40">Aucun extrait horodaté confirmé pour cette variante. Hypothèse créative à tester.</p>}
+                        ) : <p className="mt-3 text-xs text-white/40">Aucun extrait horodaté confirmé pour cette variante. Variante proposée ; aucun résultat mesuré.</p>}
                       </div>
                     ))}
                   </div>}
@@ -731,7 +731,7 @@ export default function AnalyzeUploadPage() {
             <Block title="Idées à reproduire"><ListBlock items={result.recreateIdeas} /></Block>
             <Block title="Hooks similaires"><ListBlock items={result.similarHooks} /></Block>
             <Block title="Angles similaires"><ListBlock items={result.similarAngles} /></Block>
-            <Block title="Facteurs créatifs potentiels (performance non mesurée)"><ListBlock items={result.whyItWorks} /></Block>
+            <Block title="Procédés créatifs (performance non mesurée)"><ListBlock items={result.whyItWorks} /></Block>
             <Block title="Comment battre cette créa"><ListBlock items={result.howToBeat} /></Block>
             <Block title="Angles Ads"><ListBlock items={result.adsAngles} /></Block>
             <Block title="Type de créa"><TextBlock value={result.creativeType} /></Block>

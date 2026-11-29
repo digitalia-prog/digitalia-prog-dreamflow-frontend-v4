@@ -662,7 +662,7 @@ export default function AnalysisResults({
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Analyse psychologique" items={result.psychology} />
         <Card
-          title="Hypothèses créatives · performance non mesurée"
+          title="Procédés créatifs · performance non mesurée"
           items={result.whyItWorks}
         />
       </div>
@@ -767,7 +767,7 @@ export default function AnalysisResults({
                             <p className="mt-1 italic">« {test.verifiedEvidence.excerpt} »</p>
 
                           </div>
-                        ) : <p className="mt-3 text-xs text-white/40">Aucun extrait horodaté confirmé pour cette variante. Hypothèse créative à tester.</p>}
+                        ) : <p className="mt-3 text-xs text-white/40">Aucun extrait horodaté confirmé pour cette variante. Variante proposée ; aucun résultat mesuré.</p>}
                       </div>
                     ))}
                   </div>}

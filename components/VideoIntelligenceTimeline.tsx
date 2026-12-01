@@ -61,6 +61,7 @@ export function formatTimelineTime(value: number): string {
 export function toTimelineEvents(scenes?: VisualMoment[] | null, speech?: SpeechMoment[] | null): TimelineEvent[] {
   const entries: TimelineEvent[] = [];
   (scenes || []).forEach((scene, index) => {
+    if (scene.evidence !== "observed") return;
     const at = typeof scene.timestampSeconds === "number" && Number.isFinite(scene.timestampSeconds) && scene.timestampSeconds >= 0
       ? scene.timestampSeconds : parseVisualTimecode(scene.timecode);
     if (at === null || at < 0 || !scene.observation?.trim()) return;
@@ -79,7 +80,7 @@ export default function VideoIntelligenceTimeline({ scenes, speech, transcript, 
   if (!entries.length && !hasSpeechWithoutTime) return null;
 
   return (
-    <section className="rounded-2xl border border-violet-400/20 bg-black/20 p-4 text-white" aria-label="Timeline des preuves vidéo et audio">
+    <section translate="no" className="notranslate rounded-2xl border border-violet-400/20 bg-black/20 p-4 text-white" aria-label="Timeline des preuves vidéo et audio">
       <h3 className="text-sm font-semibold text-white">Timeline des observations et des paroles</h3>
       <p className="mt-1 text-xs leading-5 text-white/50">
         Les scènes sont issues de captures IA échantillonnées. Les paroles proviennent d’une transcription automatique.

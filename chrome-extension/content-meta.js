@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const VERSION = "meta-v190-cta-clean";
+  const VERSION = "meta-v190-source-integrity";
   const APP_URL = "http://localhost:3000";
   const DYNAMIC_CONTAINER_SELECTOR =
     '[data-testid="ad-library-dynamic-content-container"]';
@@ -155,7 +155,7 @@
     const videos = Array.from(container.querySelectorAll("video"));
     for (const video of videos) {
       // Les URL blob: appartiennent à cet onglet et sont inutilisables dans UGC Growth.
-      const urls = [video.currentSrc, video.src, video.querySelector("source")?.src];
+      const urls = [video.currentSrc, video.getAttribute("src"), video.src, ...Array.from(video.querySelectorAll("source")).map(source => source.src || source.getAttribute("src"))];
       const direct = urls.find((url) => /^https?:\/\//i.test(url || ""));
       if (direct) return direct;
     }

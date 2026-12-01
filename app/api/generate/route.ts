@@ -1,5 +1,6 @@
+import { enforceBetaQuota } from "@/lib/betaQuotaGuard";
+import { createClient as createSessionClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
-import { checkQuota } from "@/lib/security";
 import { PSYCHOLOGY_GENERATION_CORE } from "@/lib/psychologyCore";
 
 type Mode = "AGENCY" | "CREATOR";
@@ -26,23 +27,21 @@ type GenerateBody = {
 
 export async function POST(req: Request) {
   try {
+    const sessionClient = await createSessionClient();
+    const { data: { user: authenticatedUser }, error: sessionError } = await sessionClient.auth.getUser();
+    if (sessionError || !authenticatedUser) {
+      return NextResponse.json({ error: "Session requise. Reconnectez-vous." }, { status: 401 });
+    }
+
     const body: GenerateBody = await req.json();
 
     const mode: Mode = body.mode === "AGENCY" ? "AGENCY" : "CREATOR";
 
-    const forwardedFor = req.headers.get("x-forwarded-for") || "";
-    const ip = forwardedFor.split(",")[0]?.trim() || "unknown";
 
     const betaLimit = mode === "AGENCY" ? 20 : 4;
 
-    const allowed = await checkQuota(`beta:scripts:${ip}:${mode}`, betaLimit);
-
-    if (!allowed) {
-      return NextResponse.json(
-        { error: "Quota bêta dépassé pour les scripts." },
-        { status: 403 }
-      );
-    }
+    const quotaDenied = await enforceBetaQuota(`beta:scripts:user:${authenticatedUser.id}:${mode}`, betaLimit);
+    if (quotaDenied) return quotaDenied;
 
     const lang = body.lang || "FR";
     const platform = body.platform || "TikTok";

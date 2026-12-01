@@ -1,7 +1,6 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import CreativeVideoEvidence, { diagnosticSource } from "@/components/CreativeVideoEvidence";
 
-import VideoIntelligenceTimeline from "@/components/VideoIntelligenceTimeline";
 
 export type AnalysisResult = {
   diagnosticV15?: {
@@ -164,248 +163,12 @@ export default function AnalysisResults({
   youtubeVideoId,
   onPlayerReady,
 }: Props) {
-  const videoPlayer = useRef<HTMLVideoElement>(null);
-  const youtubeMount = useRef<HTMLDivElement>(null);
-  const youtubePlayer = useRef<any>(null);
-
-  useEffect(() => {
-    if (!youtubeVideoId || !youtubeMount.current) return;
-
-    let active = true;
-    let ready = false;
-    let failed = false;
-    const host = youtubeMount.current;
-    const w = window as any;
-
-    setVideoReady(false);
-    setPlaybackSecond(0);
-    onPlayerReady?.(false);
-
-    if (!w.YT?.Player &&
-        !document.querySelector('script[src="https://www.youtube.com/iframe_api"]')) {
-      const script = document.createElement("script");
-      script.src = "https://www.youtube.com/iframe_api";
-      script.async = true;
-      document.head.appendChild(script);
-    }
-
-    const timer = window.setInterval(() => {
-      if (!active || failed) return;
-
-      if (!youtubePlayer.current && w.YT?.Player) {
-        const node = document.createElement("div");
-        host.replaceChildren(node);
-
-        youtubePlayer.current = new w.YT.Player(node, {
-          videoId: youtubeVideoId,
-          width: "100%",
-          height: "100%",
-          playerVars: {
-            playsinline: 1,
-            origin: window.location.origin
-          },
-          events: {
-            onReady: () => {
-              if (!active) return;
-              ready = true;
-              setVideoReady(true);
-              onPlayerReady?.(true);
-            },
-            onError: () => {
-              if (!active) return;
-              failed = true;
-              ready = false;
-              setVideoReady(false);
-              onPlayerReady?.(false);
-            }
-          }
-        });
-      }
-
-      if (ready) {
-        const second = youtubePlayer.current?.getCurrentTime?.();
-        if (Number.isFinite(second)) setPlaybackSecond(second);
-      }
-    }, 250);
-
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-      youtubePlayer.current?.destroy?.();
-      youtubePlayer.current = null;
-      host.replaceChildren();
-      onPlayerReady?.(false);
-    };
-  }, [youtubeVideoId, onPlayerReady]);
-
-
-  const [playbackSecond, setPlaybackSecond] = useState(0);
-  const [videoReady, setVideoReady] = useState(false);
-
-  useEffect(() => {
-    if (youtubeVideoId) return;
-    const video = videoPlayer.current;
-
-    if (!video || !videoSrc) {
-      setVideoReady(false);
-      onPlayerReady?.(false);
-      return;
-    }
-
-    function syncPlayer() {
-      if (!video) return;
-
-      const ready = video.readyState >= 1
-        && Number.isFinite(video.duration)
-        && video.duration > 0
-        && !video.error;
-
-      setVideoReady(ready);
-      onPlayerReady?.(ready);
-
-      if (Number.isFinite(video.currentTime)) {
-        setPlaybackSecond(video.currentTime);
-      }
-    }
-
-    const events = [
-      "loadedmetadata", "loadeddata",
-      "canplay", "timeupdate",
-      "seeked", "play", "pause",
-      "durationchange", "error"
-    ];
-
-    events.forEach(event =>
-      video.addEventListener(event, syncPlayer)
-    );
-
-    syncPlayer();
-
-    const timer = window.setInterval(syncPlayer, 250);
-
-    return () => {
-      window.clearInterval(timer);
-      events.forEach(event =>
-        video.removeEventListener(event, syncPlayer)
-      );
-      onPlayerReady?.(false);
-    };
-  }, [videoSrc, youtubeVideoId, onPlayerReady]);
-
-
-  function seekToSecond(second: number) {
-    if (youtubeVideoId) {
-      if (videoReady && Number.isFinite(second)) {
-        youtubePlayer.current?.seekTo?.(Math.max(0, second), true);
-        setPlaybackSecond(second);
-      }
-      return;
-    }
-
-    const video = videoPlayer.current;
-    if (!video || !videoReady || !Number.isFinite(second) || !Number.isFinite(video.duration)) return;
-    video.currentTime = Math.max(0, Math.min(second, video.duration));
-    setPlaybackSecond(video.currentTime);
-  }
 
   return (
     <section className="mt-8 space-y-6">
       <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-4">
-{result.videoIntelligenceV16 && (
-  <Block title="Video Intelligence · Rythme visuel de la vidéo">
-    <p className="mb-3 text-sm text-white/60">
-      Évolution du rythme visuel seconde par seconde.
-    </p>
-
-    <div className="overflow-x-auto">
-      <div style={{minWidth: (result.videoIntelligenceV16.samples || []).length * 4}}>
-        <div className="flex h-24 items-end gap-px">
-
-      {(result.videoIntelligenceV16.samples || []).map(sample => (
-        <button key={sample.second}
-          type="button"
-          disabled={!videoReady || sample.changePercent === null}
-          onClick={() => seekToSecond(sample.second)}
-          title={`${sample.second}s : ${sample.changePercent ?? "non mesuré"}%`}
-          className={`min-w-[3px] flex-1 rounded-t-sm ${sample.changePercent === null ? "bg-transparent" : Math.floor(playbackSecond) === sample.second && videoReady ? "bg-fuchsia-300" : "bg-violet-500/70"}`}
-          style={{height: `${Math.max(2, Math.min(100, sample.changePercent ?? 0))}%`}}
-        />
-      ))}
-    </div>
-        <div className="relative mt-2 h-7 border-t border-white/15">
-          {(result.videoIntelligenceV16.samples || []).map((sample, i, all) => {
-            const last = all.length - 1;
-            const ticks = [0, Math.round(last / 4), Math.round(last / 2), Math.round(last * 3 / 4), last];
-
-            if (!ticks.includes(i)) return null;
-
-            return (
-              <span
-                key={sample.second}
-                className="absolute top-2 text-[10px] tabular-nums text-white/60"
-                style={{
-                  left: `${last > 0 ? i / last * 100 : 0}%`,
-                  transform: i === 0 ? "none" : i === last ? "translateX(-100%)" : "translateX(-50%)"
-                }}
-              >
-                {String(Math.floor(sample.second / 60)).padStart(2, "0")}:{String(Math.floor(sample.second % 60)).padStart(2, "0")}
-              </span>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-
-    <p className="mt-3 text-sm text-white/60">
-      Durée : {result.videoIntelligenceV16.durationSeconds ?? "indisponible"} s
-      · Couverture : {result.videoIntelligenceV16.coverageSeconds ?? "indisponible"} s
-    </p>
-
-    <details className="mt-3 text-xs text-white/50">
-      <summary className="cursor-pointer text-violet-300">
-        Comprendre ces données
-      </summary>
-      <p className="mt-2">
-        Mesure des variations visuelles entre images.
-        Ce graphique ne mesure pas la rétention réelle des spectateurs.
-      </p>
-      {(result.videoIntelligenceV16.limitations || []).map((lim, i) => (
-      <p key={i} className="mt-2 text-xs text-white/45">{lim}</p>
-    ))}
-    </details>
-  </Block>
-)}
-      {(videoSrc || youtubeVideoId) && (
-        <Block title="Video Intelligence · Lecteur synchronisé">
-          {youtubeVideoId ? (
-            <div ref={youtubeMount}
-              className="aspect-video min-h-[200px] w-full overflow-hidden rounded-2xl bg-black"
-            />
-          ) : (
-          <video
-            ref={videoPlayer}
-            src={videoSrc}
-            controls
-            playsInline
-            preload="metadata"
-            onLoadedMetadata={() => setVideoReady(true)}
-            onError={() => setVideoReady(false)}
-            onTimeUpdate={event => setPlaybackSecond(event.currentTarget.currentTime)}
-            className="max-h-[340px] w-full rounded-2xl bg-black"
-          />
-          )}
-          <p className="mt-3 text-sm text-violet-200">
-            Position : {Math.floor(playbackSecond)} s
-          </p>
-          {!videoReady && <p className="text-xs text-white/50">Lecteur en attente ou source indisponible.</p>}
-        </Block>
-      )}
-{(result.visualTimeline?.length || result.transcriptSegments?.length || result.transcript) ? (
-        <VideoIntelligenceTimeline scenes={result.visualTimeline} speech={result.transcriptSegments} transcript={result.transcript}
-          currentSecond={videoReady ? playbackSecond : undefined}
-          onSeek={videoReady ? seekToSecond : undefined} />
-      ) : null}
+          {result.analysisMode !== "image" && <CreativeVideoEvidence result={result} videoSrc={videoSrc} youtubeVideoId={youtubeVideoId} onPlayerReady={onPlayerReady}/>}
         </div>
         <aside className="min-w-0">
 <div className="rounded-3xl border border-purple-400/20 bg-[#151526] p-6 md:p-8">
@@ -415,7 +178,7 @@ export default function AnalysisResults({
               Creative Intelligence
             </p>
             <h2 className="mt-2 text-2xl font-bold text-white">
-              Diagnostic publicitaire
+              Diagnostic créatif
             </h2>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-white/55">
               Analyse du transcript, du contexte transmis par l’extension et, si
@@ -538,7 +301,7 @@ export default function AnalysisResults({
 
 <article className="rounded-2xl border border-white/10 bg-black/15 p-5 col-span-1">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-violet-300">
-              Structure de la publicité
+              Structure du contenu
             </p>
             <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-white/75">
               {result.structure || "Structure non détectée."}
@@ -745,20 +508,20 @@ export default function AnalysisResults({
               </Block>
             )}
             {result.diagnosticV15 && (
-              <Block title="Diagnostic unifié · Audio + visuel">
+              <Block title={`Diagnostic unifié · ${diagnosticSource(result)}`}>
                 <div className="space-y-4 text-sm leading-6 text-white/75">
-                  <p className="text-xs text-violet-300">Synthèse fondée sur les déclarations audio et les captures IA échantillonnées, distinctes des mesures techniques à 1 Hz. Les faits racontés ne sont pas vérifiés indépendamment ; aucune performance réelle n'est déduite des images.</p>
-                  {result.diagnosticV15.objective && <p><strong>Objectif probable :</strong> {result.diagnosticV15.objective}</p>}
+                  <p className="text-xs text-violet-300">Sources disponibles : {diagnosticSource(result)}. Les déclarations sont distinctes des faits vérifiés. Les mesures de pixels ne sont pas des performances publicitaires.</p>
+                  {result.diagnosticV15.objective && <p><strong>Objectif déclaré ou non déterminé :</strong> {result.diagnosticV15.objective}</p>}
                   {result.diagnosticV15.synopsis && <p><strong>Lecture d'ensemble :</strong> {result.diagnosticV15.synopsis}</p>}
                   {!!result.diagnosticV15.facts?.length && <div><strong>Éléments observables ou déclarés</strong><ListBlock items={result.diagnosticV15.facts} /></div>}
-                  {!!result.diagnosticV15.hypotheses?.length && <div><strong>Hypothèses psychologiques (à vérifier)</strong><ListBlock items={result.diagnosticV15.hypotheses} /></div>}
+                  
                   {(result.diagnosticV15.ctaType || result.diagnosticV15.ctaEvidence) && <p><strong>Appel à l'action · {result.diagnosticV15.ctaType || "non déterminé"} :</strong> {result.diagnosticV15.ctaEvidence || "Non vérifiable."}</p>}
                   {!!result.diagnosticV15.recommendations?.length && <div><strong>Améliorations fondées sur le contenu</strong><ListBlock items={result.diagnosticV15.recommendations} /></div>}
                   {!!result.diagnosticV15.tests?.length && <div className="grid gap-3 md:grid-cols-2">
                     {result.diagnosticV15.tests.map((test, i) => (
                       <div key={`${test.variant || "test"}-${i}`} className="rounded-xl border border-violet-400/20 bg-violet-500/[0.05] p-4">
                         <p className="font-semibold text-violet-200">Version {test.variant || (i === 0 ? "A" : "B")}</p>
-                        {test.hypothesis && <p><strong>Hypothèse :</strong> {test.hypothesis}</p>}
+                        
                         {test.change && <p><strong>Modification :</strong> {test.change}</p>}
                         {test.whatToObserve && <p><strong>À mesurer après diffusion :</strong> {test.whatToObserve}</p>}
                         {test.verifiedEvidence?.timecode ? (

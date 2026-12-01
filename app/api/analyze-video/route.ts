@@ -1,3 +1,6 @@
+import { workerFetch } from "@/lib/workerFetch";
+import { enforceBetaQuota } from "@/lib/betaQuotaGuard";
+import { createClient as createSessionClient } from "@/lib/supabase/server";
 import { reviewCreativeAnalysis, safeFirstAnalysis } from "@/lib/adniaQualityReview";
 import {
   analyzeTranscript as analyzeMultimodal,
@@ -22,10 +25,14 @@ const openai = new OpenAI({
 type Platform = "tiktok" | "youtube" | "instagram" | "facebook" | "other";
 
 function detectPlatform(url: string): Platform {
-  if (/tiktok\.com/i.test(url)) return "tiktok";
-  if (/youtube\.com|youtu\.be/i.test(url)) return "youtube";
-  if (/instagram\.com/i.test(url)) return "instagram";
-  if (/facebook\.com/i.test(url)) return "facebook";
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    const is = (domain: string) => host === domain || host.endsWith("." + domain);
+    if (is("tiktok.com")) return "tiktok";
+    if (is("youtube.com") || is("youtu.be")) return "youtube";
+    if (is("instagram.com")) return "instagram";
+    if (is("facebook.com") || is("fb.watch")) return "facebook";
+  } catch { /* URL unavailable */ }
   return "other";
 }
 
@@ -111,7 +118,7 @@ async function transcribeVideoUrl(
   url: string,
   segments?: Array<{start: number; end: number; text: string}>
 ): Promise<string> {
-  const res = await fetch(`${VIDEO_WORKER_URL}/transcribe`, {
+  const res = await workerFetch(`${VIDEO_WORKER_URL}/transcribe`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ url, includeSegments: Boolean(segments) }),
@@ -169,27 +176,40 @@ async function transcribeYoutubeWithSupadata(
     throw new Error("Lien YouTube invalide");
   }
 
-  const res = await fetch(
-    `https://api.supadata.ai/v1/transcript?url=${encodeURIComponent(url)}&mode=generate&text=false`,
-    {
-      method: "GET",
-      headers: {
-        "x-api-key": process.env.SUPADATA_API_KEY,
-      },
+  // One bounded budget for both the initial request and async job polling.
+  // Try native captions first, then generated transcription; do not request translation.
+  const deadline = Date.now() + 35000;
+  const fetchTranscript = async (endpoint: string) => {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) throw new Error("Supadata transcript timeout");
+    const response = await fetch(endpoint, {
+      headers: { "x-api-key": process.env.SUPADATA_API_KEY! },
+      cache: "no-store",
+      signal: AbortSignal.timeout(remaining),
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok || !payload) throw new Error("Supadata transcript unavailable (" + response.status + ")");
+    return { status: response.status, payload };
+  };
+  const first = await fetchTranscript(`https://api.supadata.ai/v1/transcript?url=${encodeURIComponent(url)}&mode=auto&text=false`);
+  let data = first.payload;
+  if (first.status === 202 || typeof data?.jobId === "string") {
+    const jobId = typeof data?.jobId === "string" ? data.jobId : "";
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(jobId)) throw new Error("Supadata invalid job ID");
+    let completed = false;
+    while (Date.now() + 1000 < deadline) {
+      await new Promise<void>(resolve => setTimeout(resolve, 1000));
+      const job = await fetchTranscript(`https://api.supadata.ai/v1/transcript/${encodeURIComponent(jobId)}`);
+      if (job.payload.status === "failed") throw new Error("Supadata transcript job failed");
+      if (job.payload.status === "completed") {
+        data = job.payload.result && typeof job.payload.result === "object" ? job.payload.result : job.payload;
+        completed = true;
+        break;
+      }
+      if (!["queued", "active"].includes(job.payload.status)) throw new Error("Supadata invalid job status");
     }
-  );
-
-  const data = await res.json().catch(() => null);
-
-  if (!res.ok) {
-    throw new Error(
-      data?.error ||
-        data?.message ||
-        data?.detail ||
-        "Erreur Supadata transcript"
-    );
+    if (!completed) throw new Error("Supadata transcript job not completed within analysis budget");
   }
-
 
   if (Array.isArray(data?.content)) {
     for (const item of data.content) {
@@ -234,6 +254,7 @@ async function transcribeYoutubeWithSupadata(
 type AnalysisContext = {
   sourcePlatform?: string;
   advertiserName?: string;
+  title?: string;
   adText?: string;
   callToAction?: string;
   landingPage?: string;
@@ -303,7 +324,7 @@ async function analyzeVideoVisuallySafe(
   context: AnalysisContext
 ): Promise<VisualAnalysisPayload> {
   try {
-    const response = await fetch(`${VIDEO_WORKER_URL}/visual-analyze`, {
+    const response = await workerFetch(`${VIDEO_WORKER_URL}/visual-analyze`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url, transcript, language, context }),
@@ -500,8 +521,9 @@ function isUsableDirectMetaVideoUrl(raw: unknown): boolean {
 
 function metaAnalysisContext(body: any): AnalysisContext {
   return {
-    sourcePlatform: body?.sourcePlatform || body?.platform || "meta",
+    sourcePlatform: body?.sourcePlatform || body?.platform || "unknown",
     advertiserName: body?.advertiserName || "",
+    title: body?.title || "",
     adText: body?.adText || "",
     callToAction: body?.callToAction || "",
     landingPage: body?.landingPage || "",
@@ -514,10 +536,10 @@ async function analyzeMetaMetadataOnly(body: any, language: string, reason: stri
   // Aucun transcript audio fictif: seule la description publicitaire est utilisée.
   const context = metaAnalysisContext(body);
   const analysis = String(context.adText || context.callToAction || "").trim()
-    ? safeFirstAnalysis(await analyzeMultimodal({ transcript: "", platform: context.sourcePlatform || "meta", product: context.advertiserName || "", audience: "", notes: JSON.stringify(context), language, mode: "CREATOR" }))
+    ? safeFirstAnalysis(await analyzeMultimodal({ transcript: "", platform: context.sourcePlatform || "unknown", product: context.advertiserName || "", audience: "", notes: JSON.stringify(context), language, mode: "CREATOR" }))
     : normalizeAnalysis({});
   return NextResponse.json({
-    platform: context.sourcePlatform || "meta",
+    platform: context.sourcePlatform || "unknown",
     language: normalizeOutputLanguage(language),
     ...analysis,
     creativeType: context.creativeType,
@@ -533,8 +555,31 @@ async function analyzeMetaMetadataOnly(body: any, language: string, reason: stri
 
 export async function POST(req: Request) {
   try {
+    const sessionClient = await createSessionClient();
+    const { data: { user: authenticatedUser }, error: sessionError } = await sessionClient.auth.getUser();
+    if (sessionError || !authenticatedUser) {
+      return NextResponse.json({ error: "Session requise. Reconnectez-vous." }, { status: 401 });
+    }
+
+    const quotaDenied = await enforceBetaQuota(`beta:analyze-video:user:${authenticatedUser.id}`, 5);
+    if (quotaDenied) return quotaDenied;
+
     const body = await req.json();
-    const { url } = body;
+    let { url } = body;
+    // Known social page wins over form defaults. CDN URLs may carry declared extension source.
+    const detectedSource = detectPlatform(String(body?.sourceUrl || url || ""));
+    const declared = String(body?.sourcePlatform || body?.platform || "").toLowerCase().trim();
+    const declaredSource = /^(meta|facebook)( |$)/.test(declared) ? "meta" : /^(youtube|google)([ _-]|$)/.test(declared) ? "youtube" : /^(tiktok|instagram)( |$)/.test(declared) ? declared.split(" ")[0] : "unknown";
+    const sourcePlatform = detectedSource === "facebook" ? "meta" : detectedSource !== "other" ? detectedSource : declaredSource;
+    body.sourcePlatform = sourcePlatform;
+    body.platform = sourcePlatform;
+    // Ignore placeholders, never send UI ellipses as ad copy.
+    if (typeof body.adText !== "string" || !/[\p{L}\p{N}]/u.test(body.adText)) body.adText = "";
+    if (sourcePlatform === "youtube") {
+      const source = String(body.sourceUrl || url || "");
+      const id = detectPlatform(source) === "youtube" ? extractYoutubeVideoId(source) : null;
+      if (id && /^[A-Za-z0-9_-]{11}$/.test(id)) url = `https://www.youtube.com/watch?v=${id}`;
+    }
     const language = body?.language || body?.lang || "French";
 
     const isMetaAd = isMetaExtensionAd(body);
@@ -555,7 +600,7 @@ export async function POST(req: Request) {
       const analysis = await analyzeImageAd(body, language);
 
       return NextResponse.json({
-        platform: body?.sourcePlatform || body?.platform || "meta",
+        platform: body?.sourcePlatform || body?.platform || "unknown",
         language: normalizeOutputLanguage(language),
         transcript: "",
         analysisMode: "image",
@@ -587,7 +632,8 @@ export async function POST(req: Request) {
           ? await transcribeYoutubeWithSupadata(url, transcriptSegments)
           : await transcribeVideoUrl(url, transcriptSegments);
     } catch (err: any) {
-      console.warn("ADNIA_AUDIO_UNAVAILABLE", { platform, errorName: err instanceof Error ? err.name : "UnknownError" });
+      const reason = err instanceof Error && /^Supadata (?:transcript unavailable \(\d{3}\)|transcript timeout|invalid job ID|transcript job failed|invalid job status|transcript job not completed within analysis budget)$/.test(err.message) ? err.message : err instanceof Error ? err.name : "UnknownError";
+      console.warn("ADNIA_AUDIO_UNAVAILABLE", { platform, reason });
       transcript = "";
       transcriptSegments.length = 0;
     }
@@ -597,6 +643,7 @@ export async function POST(req: Request) {
       : {
           sourcePlatform: body?.sourcePlatform || body?.platform || platform,
           advertiserName: body?.advertiserName || "",
+          title: body?.title || "",
           adText: body?.adText || "",
           callToAction: body?.callToAction || "",
           landingPage: body?.landingPage || "",
@@ -615,7 +662,7 @@ export async function POST(req: Request) {
         return analyzeMetaMetadataOnly({ ...body, sourcePlatform: analysisContext.sourcePlatform || platform }, language,
           "Aucune parole ni image vidéo décodée. Analyse limitée aux métadonnées publicitaires capturées.");
       }
-      return NextResponse.json({ error: "Aucune parole ni image vidéo accessible. Importe le fichier vidéo.", fallback: "upload" }, { status: 422 });
+      return NextResponse.json({ error: `Aucune parole ni image vidéo accessible sur ${sourcePlatform}. Le titre seul ne permet pas une analyse créative. Importe le fichier vidéo original si tu en disposes.`, fallback: "upload" }, { status: 422 });
     }
     
 
@@ -632,6 +679,7 @@ export async function POST(req: Request) {
       product: analysisContext.advertiserName || "",
       audience: "",
       notes: JSON.stringify({
+        title: analysisContext.title || "",
         adText: analysisContext.adText || "",
         callToAction: analysisContext.callToAction || "",
         landingPage: analysisContext.landingPage || ""

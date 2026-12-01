@@ -24,14 +24,14 @@ type Props = {
 export default function VideoIntelligenceCoverage({ result, input, hasLocalPlayer = false, platform = "" }: Props) {
   const hasTranscript = Boolean(result.transcript?.trim());
   const hasVisual = result.visualAnalysisAvailable === true;
-  const hasTechnicalData = Boolean(result.videoIntelligenceV16?.samples?.length);
+  const hasTechnicalData = Boolean(result.videoIntelligenceV16?.samples?.some(s => typeof s.changePercent === "number" && Number.isFinite(s.changePercent) && s.changePercent >= 0 && s.changePercent <= 100));
   const hasScenes = hasVisual && Boolean(result.visualTimeline?.length);
   const videoBlocked = !hasVisual && (input === "url" || input === "extension");
   const data = [
     { label: "Paroles / transcript", available: hasTranscript, detail: hasTranscript ? "Transcription récupérée" : "Non disponible" },
     { label: "Images interprétées par IA", available: hasVisual, detail: hasScenes ? `${result.visualTimeline?.length} observations horodatées` : hasVisual ? "Analyse visuelle accessible" : "Non disponible" },
-    { label: "Data vidéo (variation à 1 Hz)", available: hasTechnicalData, detail: hasTechnicalData ? `${result.videoIntelligenceV16?.coverageSeconds ?? 0} s analysées techniquement` : "Non mesurée sur cette source" },
-    { label: "Lecteur synchronisé", available: hasLocalPlayer, detail: hasLocalPlayer ? "Fichier ouvert dans le navigateur" : "Fichier vidéo non accessible localement" },
+    { label: "Data vidéo (variation à 1 Hz)", available: hasTechnicalData, detail: hasTechnicalData ? result.videoIntelligenceV16?.coverageSeconds == null ? "Couverture non renseignée" : `${result.videoIntelligenceV16.coverageSeconds} s de couverture technique` : "Non mesurée sur cette source" },
+    { label: "Lecteur", available: hasLocalPlayer, detail: hasLocalPlayer ? (platform.toLowerCase().includes("youtube") ? "Lecteur YouTube synchronisable ; ne prouve pas le décodage du fichier" : "Lecteur navigateur prêt") : "Lecteur indisponible" },
     { label: "CTR, ROAS, rétention réelle", available: false, detail: "Aucune connexion au compte publicitaire" },
   ];
 
@@ -65,8 +65,8 @@ export default function VideoIntelligenceCoverage({ result, input, hasLocalPlaye
               ? "YouTube a empêché la récupération automatique du fichier vidéo. L'extension a transmis le lien et le contexte, pas les images exploitables par Railway."
               : "Le fichier vidéo n'a pas pu être récupéré pour l'analyse visuelle."}
           </p>
-          <p className="mt-2 text-amber-100/75">Pour obtenir le lecteur, la timeline et les mesures à 1 Hz, importe un fichier vidéo que tu peux utiliser.</p>
-          <a href="/dashboard/analyze-upload?mode=video" className="mt-3 inline-flex rounded-lg bg-violet-600 px-4 py-2 font-semibold text-white hover:bg-violet-500">
+          <p className="mt-2 text-amber-100/75">Pour obtenir les images analysées et les mesures à 1 Hz, importe le fichier vidéo original que tu peux utiliser.</p>
+          <a href={`/dashboard/analyze-upload?mode=video&sourcePlatform=${encodeURIComponent(platform)}`} className="mt-3 inline-flex rounded-lg bg-violet-600 px-4 py-2 font-semibold text-white hover:bg-violet-500">
             Importer un fichier vidéo
           </a>
         </div>

@@ -1,8 +1,10 @@
 "use client";
 import SaveCreative from "@/components/SaveCreative";
+import PrintCreativeReport from "@/components/PrintCreativeReport";
 import VideoIntelligenceCoverage from "@/components/VideoIntelligenceCoverage";
 import VideoIntelligenceTimeline from "@/components/VideoIntelligenceTimeline";
 import AdPerformanceForVideo from "@/components/AdPerformanceForVideo";
+import CreativeVideoEvidence, { diagnosticSource, youtubeIdFromUrl, directVideoUrl } from "@/components/CreativeVideoEvidence";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -14,6 +16,7 @@ const VIDEO_WORKER_URL =
   "https://ugc-growth-video-worker-production.up.railway.app";
 
 type AnalyzeResponse = {
+  platform?: string;
   transcript?: string;
   summary?: string;
   hook?: string;
@@ -113,6 +116,7 @@ function isUploadOnlyPlatform(platform: string) {
 
 function mapResponseToResult(data: any): AnalyzeResponse {
   return {
+    platform: typeof data?.platform === "string" ? data.platform : undefined,
     transcript: data?.transcript,
     summary: data?.summary,
     hook: data?.hook,
@@ -146,10 +150,6 @@ function mapResponseToResult(data: any): AnalyzeResponse {
   };
 }
 
-function formatSecond(value: number): string {
-  const s = Math.max(0, Math.floor(value));
-  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
-}
 
 function evidenceSecond(timecode: string): number | null {
   // Whisper: 02:20–02:25 ; captures du worker: 00:00.20 (centièmes).
@@ -178,7 +178,10 @@ export default function AnalyzeUploadPage() {
 
   const [mode, setMode] = useState<AnalyzeMode>("video_url");
   const [url, setUrl] = useState("");
-  const [platform, setPlatform] = useState("TikTok");
+  const [platform, setPlatform] = useState(() => {
+    const p = searchParams.get("sourcePlatform") || "";
+    return ({meta:"Facebook Ads",tiktok:"TikTok",instagram:"Instagram Reels",youtube:"YouTube"} as Record<string,string>)[p] || "Non renseignée";
+  });
   const [language, setLanguage] = useState("Français");
   const [offer, setOffer] = useState("");
   const [audience, setAudience] = useState("");
@@ -190,8 +193,8 @@ export default function AnalyzeUploadPage() {
   const [fallbackMessage, setFallbackMessage] = useState("");
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>("");
-  const [playbackSecond, setPlaybackSecond] = useState(0);
-  const videoPlayer = useRef<HTMLVideoElement | null>(null);
+  const [evidencePlayerReady,setEvidencePlayerReady]=useState(false);
+  const evidenceSeek=useRef<((n:number)=>void)|null>(null);
 
   useEffect(() => {
     if (mode !== "video_file" || !file) {
@@ -200,23 +203,19 @@ export default function AnalyzeUploadPage() {
     }
     const localUrl = URL.createObjectURL(file);
     setPreviewUrl(localUrl);
-    setPlaybackSecond(0);
+    setEvidencePlayerReady(false);
     return () => URL.revokeObjectURL(localUrl);
   }, [file, mode]);
 
-  const seekToSecond = (second: number) => {
-    const element = videoPlayer.current;
-    if (element && Number.isFinite(second)) {
-      element.currentTime = Math.max(0, Math.min(second, Number.isFinite(element.duration) ? element.duration : second));
-      setPlaybackSecond(element.currentTime);
-    }
-  };
+  const seekToSecond = (second: number) => evidenceSeek.current?.(second);
 
   useEffect(() => {
     const queryMode = modeFromQuery(searchParams.get("mode"));
     if (queryMode) {
       setMode(queryMode);
       setFile(null);
+      setResult(null);
+      setEvidencePlayerReady(false);
       setError("");
       setFallbackMessage("");
     }
@@ -273,6 +272,7 @@ export default function AnalyzeUploadPage() {
     setError("");
     setFallbackMessage("");
     setResult(null);
+    setEvidencePlayerReady(false);
 
     try {
       if (mode === "video_url") {
@@ -280,7 +280,7 @@ export default function AnalyzeUploadPage() {
         if (uploadOnlyPlatform) {
           setMode("video_file");
           setFile(null);
-          setFallbackMessage("Instagram non supporté via lien. Upload la vidéo.");
+          setFallbackMessage("Cette source ne fournit pas de fichier vidéo accessible par lien. Importe le fichier original autorisé.");
           return;
         }
 
@@ -307,12 +307,25 @@ export default function AnalyzeUploadPage() {
       }
 
       // Le media lourd contourne Vercel et part directement vers le worker.
-      const workerFormData = new FormData();
+      const ticketResponse = await fetch("/api/worker-ticket", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind: mode === "video_file" ? "video" : "audio" }),
+        });
+        const tickets = await parseApiResponse(ticketResponse);
+        if (!ticketResponse.ok || typeof tickets?.transcription !== "string") {
+          throw new Error(tickets?.error || "Autorisation de traitement vidéo indisponible.");
+        }
+        if (mode === "video_file" && typeof tickets?.visual !== "string") {
+          throw new Error("Autorisation d’analyse visuelle indisponible.");
+        }
+        const workerFormData = new FormData();
       workerFormData.append("file", file);
 
       let workerResponse: Response;
       try {
         workerResponse = await fetch(`${VIDEO_WORKER_URL}/upload-transcribe`, {
+            headers: { "X-UGC-Upload-Ticket": tickets.transcription },
           method: "POST",
           body: workerFormData,
         });
@@ -351,6 +364,7 @@ export default function AnalyzeUploadPage() {
           visualForm.append("language", language);
           visualForm.append("context", JSON.stringify({ sourcePlatform: platform, product: offer, audience, notes: extraNotes }));
           const visualResponse = await fetch(`${VIDEO_WORKER_URL}/visual-analyze-upload`, {
+            headers: { "X-UGC-Upload-Ticket": tickets.visual },
             method: "POST", body: visualForm,
           });
           const visualData = await parseApiResponse(visualResponse);
@@ -384,7 +398,7 @@ export default function AnalyzeUploadPage() {
 
       const data = await parseApiResponse(response);
       if (!response.ok) throw new Error(data?.details || data?.error || "Analyse impossible");
-      setResult(mapResponseToResult({...data, ...(visual || {}), transcriptSegments}));
+      setResult(mapResponseToResult({...data, ...(visual || {}), transcriptSegments, platform}));
     } catch (e: any) {
       setError(String(e?.message ?? e ?? "Erreur inconnue"));
     } finally {
@@ -393,7 +407,8 @@ export default function AnalyzeUploadPage() {
   }
 
   return (
-    <main className="text-white">
+    <main translate="no" className="notranslate text-white">
+      {result && <PrintCreativeReport result={result} name={file?.name || offer || "Analyse créative"} />}
       {result && <SaveCreative creative={{kind:"analysis",result,platform:platform,advertiserName:file?.name || offer || "Analyse créative",sourceUrl:mode === "video_url" ? url : "",creativeUrl:"",creativeType:"analysis",adText:"",capturedAt:""}} />}
       <div className="mx-auto w-full max-w-7xl space-y-7">
         <section className="overflow-hidden rounded-[28px] border border-white/[0.07] bg-[#101018] shadow-[0_24px_80px_rgba(0,0,0,0.18)]">
@@ -425,7 +440,7 @@ export default function AnalyzeUploadPage() {
                     <button
                       key={item}
                       type="button"
-                      onClick={() => {
+                      disabled={loading} onClick={() => {
                         setMode(item);
                         setFile(null);
                         setResult(null);
@@ -443,10 +458,10 @@ export default function AnalyzeUploadPage() {
               </div>
 
               {mode === "video_url" ? (
-                <input className={inputCls} placeholder="Collez un lien TikTok, YouTube ou Shorts..." value={url} onChange={(e) => setUrl(e.target.value)} />
+                <input className={inputCls} placeholder="Collez un lien TikTok, YouTube ou Shorts..." value={url} disabled={loading} onChange={(e) => { setUrl(e.target.value); setResult(null); setEvidencePlayerReady(false); }} />
               ) : (
                 <label className="group block cursor-pointer rounded-[24px] border border-dashed border-white/[0.10] bg-black/[0.12] p-9 text-center transition hover:border-violet-400/25 hover:bg-violet-500/[0.025]">
-                  <input key={mode} type="file" accept={acceptValue} className="sr-only" onChange={(e) => { setFile(e.target.files?.[0] || null); setResult(null); setError(""); }} />
+                  <input key={mode} type="file" disabled={loading} accept={acceptValue} className="sr-only" onChange={(e) => { setFile(e.target.files?.[0] || null); setResult(null); setError(""); }} />
                   <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-[18px] border border-violet-400/10 bg-violet-500/10 text-xl text-violet-200 transition group-hover:scale-105">{mode === "video_file" ? "▶" : "♪"}</div>
                   <div className="mt-4 font-semibold text-white">{file ? file.name : mode === "video_file" ? "Cliquez pour sélectionner une vidéo" : "Cliquez pour sélectionner un fichier audio"}</div>
                   <div className="mt-2 text-sm text-white/45">{file ? "Le fichier est prêt pour l’analyse." : mode === "video_file" ? "MP4, MOV, WEBM, MKV, AVI ou MPEG" : "MP3, WAV, M4A, MPGA, MPEG ou WEBM"}</div>
@@ -478,10 +493,11 @@ export default function AnalyzeUploadPage() {
                           if (mode === "video_url" && isUploadOnlyPlatform(nextPlatform)) {
                             setMode("video_file");
                             setFile(null);
-                            setFallbackMessage("Instagram non supporté via lien. Upload la vidéo.");
+                            setFallbackMessage("Cette source ne fournit pas de fichier vidéo accessible par lien. Importe le fichier original autorisé.");
                           }
                         }}
                       >
+                        <option>Non renseignée</option>
                         <option>TikTok</option>
                         <option>Instagram Reels</option>
                         <option>YouTube Shorts</option>
@@ -571,59 +587,11 @@ export default function AnalyzeUploadPage() {
             <VideoIntelligenceCoverage
               result={result}
               input={mode === "video_file" ? "file" : mode === "audio_file" ? "audio" : "url"}
-              hasLocalPlayer={mode === "video_file" && Boolean(previewUrl)}
+              hasLocalPlayer={mode !== "audio_file" && evidencePlayerReady}
               platform={platform}
             />
-            {mode !== "audio_file" && <AdPerformanceForVideo key={mode === "video_file" ? previewUrl || file?.name || "video" : url || "url"} videoName={mode === "video_file" ? file?.name || "Vidéo importée" : url || "Vidéo analysée"} analysis={result} />}
-            {mode !== "video_file" && (
-              <VideoIntelligenceTimeline scenes={result.visualTimeline} speech={result.transcriptSegments} transcript={result.transcript} />
-            )}
-            {/* V1.6: local video with evidence markers. The media file never enters the saved analysis JSON. */}
-            {mode === "video_file" && previewUrl && (
-              <Block title="Video Intelligence · Lecteur synchronisé">
-                <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-                  <div className="space-y-3">
-                    <video ref={videoPlayer} key={previewUrl} src={previewUrl} controls playsInline preload="metadata"
-                      onTimeUpdate={(event) => setPlaybackSecond(event.currentTarget.currentTime)}
-                      className="max-h-[460px] w-full rounded-2xl bg-black" />
-                    <p className="text-xs text-white/50">Lecture locale depuis ton navigateur · ce fichier vidéo n'est pas enregistré dans le rapport.</p>
-                    <div className="text-sm text-violet-200">Position : {formatSecond(playbackSecond)}</div>
-                    {result.videoIntelligenceV16 ? (
-                      <div className="rounded-xl border border-violet-400/20 bg-violet-500/[0.04] p-3">
-                        <p className="mb-2 text-xs font-semibold text-white/80">Variation d'image mesurée à 1 Hz (pas une rétention réelle)</p>
-                        <div className="flex h-16 w-full items-end gap-px overflow-x-auto" role="group" aria-label="Variation visuelle par seconde">
-                          {(result.videoIntelligenceV16.samples || []).map((sample) => (
-                            <button key={sample.second} type="button"
-                              onClick={() => seekToSecond(sample.second)}
-                              title={`${formatSecond(sample.second)} : ${sample.changePercent === null ? "image initiale" : `${sample.changePercent}% de variation visuelle`}`}
-                              aria-label={`Aller à ${formatSecond(sample.second)}`}
-                              className={cn("h-full min-w-[3px] flex-1 rounded-t-sm transition hover:bg-fuchsia-300", Math.floor(playbackSecond) === sample.second ? "bg-fuchsia-300" : "bg-violet-500/70")}
-                              style={{ height: `${Math.max(8, Math.min(100, (sample.changePercent ?? 0) * 3 + 8))}%` }}
-                            />
-                          ))}
-                        </div>
-                        <p className="mt-2 text-xs text-white/45">La hauteur des barres traduit uniquement les différences de pixels entre deux images prises à une seconde d'intervalle.</p>
-                        <div className="mt-3 flex flex-wrap gap-2 text-xs text-white/70">
-                          <span>Durée : {formatSecond(result.videoIntelligenceV16.durationSeconds || 0)}</span>
-                          {!!result.videoIntelligenceV16.videoWidth && !!result.videoIntelligenceV16.videoHeight &&
-                            <span>· {result.videoIntelligenceV16.videoWidth} × {result.videoIntelligenceV16.videoHeight}</span>}
-                          {!!result.videoIntelligenceV16.frameRate && <span>· {result.videoIntelligenceV16.frameRate} images/s</span>}
-                          <span>· Couverture technique : {result.videoIntelligenceV16.coverageSeconds || 0} s</span>
-                        </div>
-                        {(result.videoIntelligenceV16.limitations || []).map((lim, i) => <p key={i} className="mt-2 text-xs text-white/45">{lim}</p>)}
-                      </div>
-                    ) : <p className="text-xs text-white/45">Mesures V1.6 indisponibles : le worker Railway doit être mis à jour avant le nouveau test.</p>}
-                  </div>
-                  <VideoIntelligenceTimeline
-                    scenes={result.visualTimeline}
-                    speech={result.transcriptSegments}
-                    transcript={result.transcript}
-                    currentSecond={playbackSecond}
-                    onSeek={seekToSecond}
-                  />
-                </div>
-              </Block>
-            )}
+            {mode !== "audio_file" && <AdPerformanceForVideo sourcePlatform={result.platform || "Non renseignée"} key={`${result.platform || "unknown"}:${mode === "video_file" ? previewUrl || file?.name || "video" : url || "url"}`} videoName={mode === "video_file" ? file?.name || "Vidéo importée" : url || "Vidéo analysée"} analysis={result} />}
+            {mode !== "audio_file" ? <CreativeVideoEvidence key={mode === "video_file" ? previewUrl : url} result={result} videoSrc={mode === "video_file" ? previewUrl : directVideoUrl(url)} youtubeVideoId={mode === "video_url" ? youtubeIdFromUrl(url) : undefined} onPlayerReady={setEvidencePlayerReady} seekRef={evidenceSeek}/> : <VideoIntelligenceTimeline speech={result.transcriptSegments} transcript={result.transcript}/>}
             {result.qualityReview && (
               <Block title="Contrôle qualité · seconde lecture">
                 <div className="space-y-3 text-sm text-white/75">
@@ -653,27 +621,27 @@ export default function AnalyzeUploadPage() {
               </Block>
             )}
             {result.diagnosticV15 && (
-              <Block title="Diagnostic unifié · Audio + visuel">
+              <Block title={`Diagnostic unifié · ${diagnosticSource(result)}`}>
                 <div className="space-y-4 text-sm leading-6 text-white/75">
-                  <p className="text-xs text-violet-300">Synthèse fondée sur les déclarations audio et les captures IA échantillonnées, distinctes des mesures techniques à 1 Hz. Les faits racontés ne sont pas vérifiés indépendamment ; aucune performance réelle n'est déduite des images.</p>
-                  {result.diagnosticV15.objective && <p><strong>Objectif probable :</strong> {result.diagnosticV15.objective}</p>}
+                  <p className="text-xs text-violet-300">Sources disponibles : {diagnosticSource(result)}. Les déclarations sont distinctes des faits vérifiés. Les mesures de pixels ne sont pas des performances publicitaires.</p>
+                  {result.diagnosticV15.objective && <p><strong>Objectif déclaré ou non déterminé :</strong> {result.diagnosticV15.objective}</p>}
                   {result.diagnosticV15.synopsis && <p><strong>Lecture d'ensemble :</strong> {result.diagnosticV15.synopsis}</p>}
                   {!!result.diagnosticV15.facts?.length && <div><strong>Éléments observables ou déclarés</strong><ListBlock items={result.diagnosticV15.facts} /></div>}
-                  {!!result.diagnosticV15.hypotheses?.length && <div><strong>Hypothèses psychologiques (à vérifier)</strong><ListBlock items={result.diagnosticV15.hypotheses} /></div>}
+                  
                   {(result.diagnosticV15.ctaType || result.diagnosticV15.ctaEvidence) && <p><strong>Appel à l'action · {result.diagnosticV15.ctaType || "non déterminé"} :</strong> {result.diagnosticV15.ctaEvidence || "Non vérifiable."}</p>}
                   {!!result.diagnosticV15.recommendations?.length && <div><strong>Améliorations fondées sur le contenu</strong><ListBlock items={result.diagnosticV15.recommendations} /></div>}
                   {!!result.diagnosticV15.tests?.length && <div className="grid gap-3 md:grid-cols-2">
                     {result.diagnosticV15.tests.map((test, i) => (
                       <div key={`${test.variant || "test"}-${i}`} className="rounded-xl border border-violet-400/20 bg-violet-500/[0.05] p-4">
                         <p className="font-semibold text-violet-200">Version {test.variant || (i === 0 ? "A" : "B")}</p>
-                        {test.hypothesis && <p><strong>Hypothèse :</strong> {test.hypothesis}</p>}
+                        
                         {test.change && <p><strong>Modification :</strong> {test.change}</p>}
                         {test.whatToObserve && <p><strong>À mesurer après diffusion :</strong> {test.whatToObserve}</p>}
                         {test.verifiedEvidence?.timecode ? (
                           <div className="mt-3 border-t border-violet-300/15 pt-3 text-xs text-white/65">
                             <p><strong>Extrait retrouvé dans les sources</strong> · {test.verifiedEvidence.source === "audio" ? "paroles transcrites" : "observation de capture IA échantillonnée"} · {test.verifiedEvidence.timecode}</p>
                             <p className="mt-1 italic">« {test.verifiedEvidence.excerpt} »</p>
-                            {mode === "video_file" && previewUrl && evidenceSecond(test.verifiedEvidence.timecode) !== null && (
+                            {evidencePlayerReady && evidenceSecond(test.verifiedEvidence.timecode) !== null && (
                               <button type="button" onClick={() => {
                                 const second = evidenceSecond(test.verifiedEvidence!.timecode);
                                 if (second !== null) seekToSecond(second);

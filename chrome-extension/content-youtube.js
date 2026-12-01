@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const VERSION = "youtube-direct-v1";
+  const VERSION = "youtube-v190-shorts-context";
   const APP_URL = "http://localhost:3000";
   const BUTTON_ID = "ugc-growth-youtube-button";
   const WRAPPER_ID = "ugc-growth-youtube-wrapper";
@@ -29,39 +29,44 @@
     }
   }
 
+  function meaningful(value) {
+    const text = cleanText(value);
+    return /[\p{L}\p{N}]/u.test(text) ? text : "";
+  }
+  function shortsRoot() {
+    return document.querySelector('ytd-reel-video-renderer[is-active], ytd-reel-video-renderer[active]');
+  }
+  function scopedText(root, selectors, limit) {
+    if (!root) return "";
+    for (const selector of selectors) {
+      const el = root.querySelector(selector);
+      const text = meaningful(el?.innerText || el?.textContent);
+      if (text) return text.slice(0, limit);
+    }
+    return "";
+  }
   function findTitle() {
-    const selectors = [
-      "h1.ytd-watch-metadata yt-formatted-string",
-      "h1 yt-formatted-string",
-      "h1"
-    ];
-    for (const selector of selectors) {
-      const text = cleanText(document.querySelector(selector)?.textContent);
-      if (text) return text.slice(0, 300);
+    if (getPlatform() === "youtube_shorts") {
+      const short = scopedText(shortsRoot(), ['h2', '#video-title', 'yt-shorts-video-title-view-model'], 300);
+      if (short) return short;
+      return meaningful(document.title.replace(/^\(\d+\)\s*/, "").replace(/\s*-\s*YouTube\s*$/i, "")).slice(0, 300);
     }
-    return cleanText(document.title.replace(/\s*-\s*YouTube\s*$/i, "")).slice(0, 300);
+    return scopedText(document, ['h1.ytd-watch-metadata yt-formatted-string','h1 yt-formatted-string','h1'], 300) || meaningful(document.title.replace(/\s*-\s*YouTube\s*$/i, "")).slice(0, 300);
   }
-
   function findChannelName() {
-    const selectors = [
-      "#owner #channel-name a",
-      "#channel-name a",
-      "ytd-channel-name a"
-    ];
-    for (const selector of selectors) {
-      const text = cleanText(document.querySelector(selector)?.textContent);
-      if (text) return text.slice(0, 150);
+    if (getPlatform() === "youtube_shorts") {
+      const name = scopedText(shortsRoot(), ['#channel-name a', '#channel-name', 'a[href^="/@"]', 'yt-reel-channel-bar-view-model a'], 150);
+      if (name) return name;
+      const handle = findTitle().match(/^(@[\p{L}\p{N}_.-]+)(?:\s|$)/u);
+      return handle?.[1] || "";
     }
-    return "";
+    return scopedText(document, ['#owner #channel-name a','#channel-name a','ytd-channel-name a'], 150);
   }
-
   function findDescription() {
-    const selectors = ["#description-inline-expander", "#description", "ytd-text-inline-expander"];
-    for (const selector of selectors) {
-      const text = cleanText(document.querySelector(selector)?.innerText);
-      if (text) return text.slice(0, 8000);
+    if (getPlatform() === "youtube_shorts") {
+      return scopedText(shortsRoot(), ['#description-inline-expander','#description','yt-shorts-description-view-model'], 8000);
     }
-    return "";
+    return scopedText(document, ['#description-inline-expander','#description','ytd-text-inline-expander'], 8000);
   }
 
   function encodePayload(data) {
@@ -85,6 +90,7 @@
       callToAction: "",
       landingPage: "",
       creativeUrl: "",
+      posterUrl: "",
       creativeType: "video",
       title: findTitle(),
       videoId: getVideoId(),

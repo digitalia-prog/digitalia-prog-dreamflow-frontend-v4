@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const VERSION = "instagram-direct-v1";
+  const VERSION = "instagram-v190-source-integrity";
   const APP_URL = "http://localhost:3000";
   const BUTTON_ID = "ugc-growth-instagram-button";
   const WRAPPER_ID = "ugc-growth-instagram-wrapper";
@@ -106,7 +106,7 @@
       }
     }
 
-    if (isReel()) {
+    if (isReel() || document.querySelector("article video, main video")) {
       return { url: "", type: "video" };
     }
 
@@ -153,6 +153,7 @@
       callToAction: "",
       landingPage: "",
       creativeUrl: creative.url,
+      posterUrl: creative.type === "video" ? metaContent("og:image") : "",
       creativeType: creative.type,
       title: metaContent("og:title"),
       capturedAt: new Date().toISOString()

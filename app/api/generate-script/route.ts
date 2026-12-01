@@ -1,7 +1,18 @@
+import { enforceBetaQuota } from "@/lib/betaQuotaGuard";
+import { createClient as createSessionClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 
 export async function POST(req: Request) {
   try {
+    const sessionClient = await createSessionClient();
+    const { data: { user: authenticatedUser }, error: sessionError } = await sessionClient.auth.getUser();
+    if (sessionError || !authenticatedUser) {
+      return NextResponse.json({ error: "Session requise. Reconnectez-vous." }, { status: 401 });
+    }
+
+    const quotaDenied = await enforceBetaQuota(`beta:generate-script:user:${authenticatedUser.id}`, 4);
+    if (quotaDenied) return quotaDenied;
+
     const body = await req.json();
 
     const prompt = `

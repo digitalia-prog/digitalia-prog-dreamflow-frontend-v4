@@ -1,3 +1,5 @@
+import { enforceBetaQuota } from "@/lib/betaQuotaGuard";
+import { createClient as createSessionClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
 
@@ -110,6 +112,15 @@ Return only valid JSON.
 
 export async function POST(req: Request) {
   try {
+    const sessionClient = await createSessionClient();
+    const { data: { user: authenticatedUser }, error: sessionError } = await sessionClient.auth.getUser();
+    if (sessionError || !authenticatedUser) {
+      return NextResponse.json({ error: "Session requise. Reconnectez-vous." }, { status: 401 });
+    }
+
+    const quotaDenied = await enforceBetaQuota(`beta:media:user:${authenticatedUser.id}`, 10);
+    if (quotaDenied) return quotaDenied;
+
     if (!process.env.OPENAI_API_KEY) {
       return NextResponse.json(
         { error: "OPENAI_API_KEY manquante" },

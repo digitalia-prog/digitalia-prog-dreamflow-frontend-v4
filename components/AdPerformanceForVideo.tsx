@@ -1,4 +1,5 @@
 "use client";
+import AdMeasuredCharts from "@/components/AdMeasuredCharts";
 
 import { useMemo, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
@@ -36,8 +37,16 @@ type DataInsight = {
   recommendations: Array<{ action: string; evidence: string; metric: string }>;
   tests: Array<{variant:string;change:string;metric:string}>;
 };
+// Source of creative and source of the declared CSV are distinct.
+function sourceRegie(value: string): string {
+  const p = value.toLowerCase().trim();
+  if (/^(meta|facebook|instagram)( |$)/.test(p)) return "Meta Ads";
+  if (/^tiktok( |$)/.test(p)) return "TikTok Ads";
+  if (/^(youtube|google)( |$)/.test(p)) return "Google Ads";
+  return "";
+}
 /** Only metrics of the manually CONFIRMED ad are compared to the existing creative report. */
-export default function AdPerformanceForVideo({ videoName, analysis }: { videoName: string; analysis?: CreativeContext }) {
+export default function AdPerformanceForVideo({ videoName, analysis, sourcePlatform = "" }: { videoName: string; analysis?: CreativeContext; sourcePlatform?: string }) {
   const [source, setSource] = useState<{headers:string[];rows:Record<string,string>[]} | null>(null);
   const [mapping, setMapping] = useState<ColumnMap>({} as ColumnMap);
   const [data, setData] = useState<AdRow[]>([]);
@@ -46,7 +55,8 @@ export default function AdPerformanceForVideo({ videoName, analysis }: { videoNa
   const [error, setError] = useState("");
   const [rejected, setRejected] = useState(0);
   const [filename, setFilename] = useState("");
-  const [platform, setPlatform] = useState("Meta Ads");
+  const expectedRegie = sourceRegie(sourcePlatform);
+  const [platform, setPlatform] = useState(expectedRegie);
   const [currency, setCurrency] = useState("EUR");
   const [period, setPeriod] = useState("");
   const [clickType, setClickType] = useState("Clics sur lien/destination");
@@ -56,7 +66,7 @@ export default function AdPerformanceForVideo({ videoName, analysis }: { videoNa
   const [busy, setBusy] = useState(false);
   const groups = useMemo(() => groupRows(data), [data]);
   const selected: AdGroup | undefined = groups.find(g => g.id === chosenId);
-  const real = confirmed ? selected : undefined;
+  const real = confirmed && platform && (!expectedRegie || expectedRegie === platform) ? selected : undefined;
 
   const resetLink = () => { setChosenId(""); setConfirmed(false); setInsight(null); setInsightError(""); };
   async function upload(file?: File) {
@@ -70,6 +80,7 @@ export default function AdPerformanceForVideo({ videoName, analysis }: { videoNa
   }
   function calculate() {
     if (!source) return;
+    if (!platform) { setError("Choisis la régie de cet export."); return; }
     setError(""); resetLink(); setData([]);
     try {
       if (!mapping.ad && !mapping.adId) {
@@ -92,7 +103,7 @@ export default function AdPerformanceForVideo({ videoName, analysis }: { videoNa
       if (!url || !key) throw new Error("Connexion au compte indisponible.");
       const supabase = createBrowserClient(url, key);
       const {data:{session}} = await supabase.auth.getSession();
-      if (!session?.access_token) throw new Error("Reconnecte-toi à ADNIA pour lancer l'analyse croisée.");
+      if (!session?.access_token) throw new Error("Reconnecte-toi à UGC Growth pour lancer l'analyse croisée.");
       // Exports remain local; submit ONLY the chosen ad metrics + bounded creative summary.
       const response = await fetch("/api/adnia-ads-insight", {
         method: "POST",
@@ -130,16 +141,16 @@ export default function AdPerformanceForVideo({ videoName, analysis }: { videoNa
   return <section className="rounded-[24px] border border-violet-400/25 bg-gradient-to-br from-violet-500/[0.09] to-black/[0.06] p-5 sm:p-6" aria-label="Performance publicitaire liée à la vidéo">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <div className="text-xs font-semibold uppercase tracking-[0.16em] text-violet-300">ADNIA · DATA Ads</div>
-        <h3 className="mt-1 text-xl font-bold text-white">Performance réelle de cette vidéo</h3>
-        <p className="mt-1 text-xs text-white/55">{videoName || "Vidéo analysée"} · Affichée au-dessus du lecteur et de la timeline.</p>
+        <div className="text-xs font-semibold uppercase tracking-[0.16em] text-violet-300">UGC Growth · DATA publicitaire</div>
+        <h3 className="mt-1 text-xl font-bold text-white">Données publicitaires associées à cette vidéo</h3>
+        <p className="mt-1 text-xs text-white/55">{videoName || "Vidéo analysée"} · Source créative : {sourcePlatform || "Non renseignée"}</p>
       </div>
       <button type="button" onClick={() => setExpanded(v => !v)} className="rounded-xl border border-violet-400/30 bg-violet-500/15 px-3 py-2 text-xs font-semibold text-violet-100 hover:bg-violet-500/25">
         {expanded ? "Masquer l'import" : real ? "Changer les données" : "Importer la DATA de cette pub"}
       </button>
     </div>
 
-    {!real && <p className="mt-4 text-sm text-white/60">Aucune statistique de régie associée à cette vidéo. Importe un CSV de Meta Ads, TikTok Ads ou Google Ads et sélectionne la bonne publicité. Aucune métrique n'est déduite de la vidéo.</p>}
+    {!real && <p className="mt-4 text-sm text-white/60">Aucune statistique de régie associée à cette vidéo. Importe un CSV {expectedRegie ? `de ${expectedRegie}` : `de la régie correspondant à la vidéo`} et sélectionne la bonne publicité. Aucune métrique n'est déduite de la vidéo.</p>}
     {real && <>
       <p className="mt-4 text-xs text-violet-200">Source : {platform} · Publicité : <strong>{real.ad}</strong>{real.adId ? ` · ID ${real.adId}` : ""}{period ? ` · Période déclarée : ${period}` : " · Période non renseignée"} · {clickType} · Export CSV déclaré, non vérifié par API</p>
       <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
@@ -148,6 +159,7 @@ export default function AdPerformanceForVideo({ videoName, analysis }: { videoNa
       <p className="mt-3 text-xs text-white/55">Données issues uniquement de l'export et associées manuellement à la création. Ces indicateurs ne prouvent pas la causalité du hook, ni une rétention réelle. « N/D » signifie indisponible.</p>
     </>}
 
+    <AdMeasuredCharts key={`${sourcePlatform}:${real?.id || "unassociated"}`} values={real?.metrics} currency={currency} sourcePlatform={sourcePlatform} adKey={real?.adId || real?.ad}/>
     {real && <div className="mt-4 space-y-3 rounded-xl border border-violet-400/20 bg-black/20 p-4">
       <div className="text-sm font-semibold text-violet-200">Analyse croisée · DATA + Créative</div>
       <p className="text-xs text-white/60">Une analyse IA séparée : seules les statistiques de cette publicité et un extrait du diagnostic créatif sont envoyés au moteur. Aucune performance n'est attribuée automatiquement à la vidéo.</p>
@@ -161,17 +173,16 @@ export default function AdPerformanceForVideo({ videoName, analysis }: { videoNa
       {insight && <div className="space-y-3 text-sm text-white/80">
         <p><strong>Lecture mesurée :</strong> {insight.reading}</p>
         {!!insight.limits?.length && <div><strong>Limites :</strong><ul className="list-disc pl-5">{insight.limits.map((v,i) => <li key={i}>{v}</li>)}</ul></div>}
-        {!!insight.hypotheses?.length && <div><strong>Hypothèses à vérifier :</strong><ul className="list-disc pl-5">{insight.hypotheses.map((v,i) => <li key={i}>{v}</li>)}</ul></div>}
         {!!insight.recommendations?.length && <div><strong>Recommandations reliées aux données :</strong><ul className="list-disc space-y-2 pl-5">{insight.recommendations.map((v,i) => <li key={i}>{v.action} <span className="text-white/60">— Indice : {v.evidence} — À mesurer : {v.metric}</span></li>)}</ul></div>}
         {!!insight.tests?.length && <div className="grid gap-2 sm:grid-cols-2">{insight.tests.map((v,i)=><div key={i} className="rounded-lg border border-white/10 p-3"><strong>Test {v.variant}</strong><p>{v.change}</p><p className="text-white/60">Mesure : {v.metric}</p></div>)}</div>}
-        <p className="text-xs text-white/50">Hypothèses, pas preuve de causalité. CSV déclaré par l'utilisateur ; analyse non sauvegardée dans la bibliothèque.</p>
+        <p className="text-xs text-white/50">Aucun lien causal démontré. CSV déclaré par l'utilisateur ; analyse non sauvegardée dans la bibliothèque.</p>
       </div>}
     </div>}
     {expanded && <div className="mt-5 space-y-4 border-t border-white/10 pt-4">
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="text-xs text-white/75">Régie
-          <select value={platform} onChange={e => {setPlatform(e.target.value); setInsight(null);}} className="mt-1 block w-full rounded-lg border border-white/20 bg-neutral-900 p-2 text-sm text-white">
-            <option>Meta Ads</option><option>TikTok Ads</option><option>Google Ads</option><option>Autre export</option>
+          <select value={platform} disabled={Boolean(expectedRegie)} onChange={e => {setPlatform(e.target.value); setData([]); setSource(null); setFilename(""); resetLink();}} className="mt-1 block w-full rounded-lg border border-white/20 bg-neutral-900 p-2 text-sm text-white">
+            {expectedRegie ? <option>{expectedRegie}</option> : <><option value="">Choisir la régie</option><option>Meta Ads</option><option>TikTok Ads</option><option>Google Ads</option><option>Autre export</option></>}
           </select>
         </label>
         <label className="text-xs text-white/75">Devise des montants

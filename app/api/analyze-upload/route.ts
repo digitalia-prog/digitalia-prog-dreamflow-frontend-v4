@@ -1,3 +1,6 @@
+import { workerFetch } from "@/lib/workerFetch";
+import { enforceBetaQuota } from "@/lib/betaQuotaGuard";
+import { createClient as createSessionClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import OpenAI from "openai";
 import { analyzeTranscript, visualEvidenceForAnalysis } from "@/lib/adniaVideoAnalysis";
@@ -31,26 +34,12 @@ function normalizeOutputLanguage(value: string) {
   return value || "French";
 }
 
-async function checkBetaQuotaSafe(key: string, limit: number) {
-  const hasRedisConfig =
-    !!process.env.UPSTASH_REDIS_REST_URL &&
-    !!process.env.UPSTASH_REDIS_REST_TOKEN;
-
-  if (!hasRedisConfig) return true;
-
-  try {
-    const { checkQuota } = await import("@/lib/security");
-    return await checkQuota(key, limit);
-  } catch {
-    return true;
-  }
-}
 
 async function transcribeUploadWithWorker(file: File) {
   const formData = new FormData();
   formData.append("file", file);
 
-  const response = await fetch(`${VIDEO_WORKER_URL}/upload-transcribe`, {
+  const response = await workerFetch(`${VIDEO_WORKER_URL}/upload-transcribe`, {
     method: "POST",
     body: formData,
   });
@@ -85,6 +74,12 @@ async function transcribeUploadWithWorker(file: File) {
 
 export async function POST(req: NextRequest) {
   try {
+    const sessionClient = await createSessionClient();
+    const { data: { user: authenticatedUser }, error: sessionError } = await sessionClient.auth.getUser();
+    if (sessionError || !authenticatedUser) {
+      return NextResponse.json({ error: "Session requise. Reconnectez-vous." }, { status: 401 });
+    }
+
     if (!process.env.OPENAI_API_KEY) {
       return NextResponse.json(
         { error: "OPENAI_API_KEY manquante" },
@@ -150,21 +145,11 @@ export async function POST(req: NextRequest) {
     }
 
     const requestMode = mode === "AGENCY" ? "AGENCY" : "CREATOR";
-    const forwardedFor = req.headers.get("x-forwarded-for") || "";
-    const ip = forwardedFor.split(",")[0]?.trim() || "unknown";
     const betaLimit = requestMode === "AGENCY" ? 10 : 5;
 
-    const allowed = await checkBetaQuotaSafe(
-      `beta:analyze-upload:${ip}:${requestMode}`,
-      betaLimit
-    );
-
-    if (!allowed) {
-      return NextResponse.json(
-        { error: "Quota bêta dépassé pour l’analyse upload." },
-        { status: 403 }
-      );
-    }
+    const quotaDenied = await enforceBetaQuota(`beta:analyze-upload:user:${authenticatedUser.id}:${requestMode}`,
+      betaLimit);
+    if (quotaDenied) return quotaDenied;
 
     let transcript = suppliedTranscript;
 

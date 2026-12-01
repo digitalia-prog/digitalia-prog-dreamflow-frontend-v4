@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const VERSION = "tiktok-direct-v1";
+  const VERSION = "tiktok-v190-source-integrity";
   const APP_URL = "http://localhost:3000";
   const BUTTON_CLASS = "ugc-growth-analyze-button";
   const WRAPPER_CLASS = "ugc-growth-button-wrapper";
@@ -127,6 +127,13 @@
     }
 
     candidates.sort((a, b) => b.score - a.score);
+    // A video poster is not a static ad. Keep source type even without a URL.
+    const video = candidates.find(c => c.type === "video");
+    const poster = Array.from(container.querySelectorAll("video"))
+      .map(v => v.poster || v.getAttribute("poster") || "")
+      .find(isUsableMediaUrl) || "";
+    if (video) return { url: video.url, type: "video", poster };
+    if (container.querySelector("video")) return { url: "", type: "video", poster };
     return candidates[0] || { url: "", type: "unknown" };
   }
 
@@ -179,6 +186,7 @@
       callToAction: findCallToAction(container),
       landingPage: "",
       creativeUrl: creative.url,
+      posterUrl: creative.poster || "",
       creativeType: creative.type,
       capturedAt: new Date().toISOString()
     };

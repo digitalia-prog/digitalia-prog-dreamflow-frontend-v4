@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import AnalysisResults, { type AnalysisResult } from "./AnalysisResults";
 import SaveCreative from "@/components/SaveCreative";
+import PrintCreativeReport from "@/components/PrintCreativeReport";
 import VideoIntelligenceCoverage from "@/components/VideoIntelligenceCoverage";
 import AdPerformanceForVideo from "@/components/AdPerformanceForVideo";
 import { extractDescriptionEvidence } from "@/lib/creativeSourceEvidence";
@@ -21,6 +22,8 @@ type CapturedAd = {
   publishedAt?: string;
   creativeUrl?: string;
   posterUrl?: string;
+  videoId?: string;
+  title?: string;
   creativeType?: "video" | "image" | "unknown" | string;
   capturedAt?: string;
 };
@@ -158,7 +161,7 @@ setMounted(true);
     ad?.sourcePlatform ||
     ad?.platform ||
     platformFromUrl ||
-    "meta";
+    "unknown";
 
   const platform =
     ["youtube_shorts", "youtube-short", "youtubeshorts"].includes(
@@ -203,10 +206,10 @@ setMounted(true);
             : platform
               ? platform.charAt(0).toUpperCase() + platform.slice(1)
               : "publicitaire";
-  const analysisUrl = creativeUrl || sourceUrl;
+  const analysisUrl = /^https?:\/\//i.test(creativeUrl) && !(ad?.creativeType === "video" && isImageUrl(creativeUrl)) ? creativeUrl : sourceUrl;
   const descriptionEvidence = extractDescriptionEvidence(ad?.adText);
 
-  const isVideoCreative = ad?.creativeType === "video" || (platform === "meta" && forceVideo);
+  const isVideoCreative = ad?.creativeType === "video" || platform === "youtube" || (platform === "meta" && forceVideo);
   const videoPoster = posterUrl || (isVideoCreative && isImageUrl(creativeUrl) ? creativeUrl : "");
   const creativeIsImage = ad?.creativeType === "image" ||
     (!isVideoCreative && Boolean(creativeUrl && isImageUrl(creativeUrl)));
@@ -254,6 +257,7 @@ setMounted(true);
           advertiserName: ad.advertiserName || "",
           libraryId: ad.libraryId || "",
           adText: ad.adText || "",
+          title: ad.title || "",
           callToAction: ad.callToAction || "",
           landingPage: ad.landingPage || "",
           publishedAt: ad.publishedAt || "",
@@ -325,7 +329,7 @@ setMounted(true);
 
   if (!mounted) {
 return (
-<main className="mx-auto flex min-h-[70vh] w-full max-w-4xl items-center px-4 py-10">
+<main translate="no" className="notranslate mx-auto flex min-h-[70vh] w-full max-w-4xl items-center px-4 py-10">
 <div className="w-full rounded-3xl border border-white/10 bg-[#151526] p-7">
 <p className="text-sm text-white/60">
 UGC Growth prépare l'import publicitaire...
@@ -337,7 +341,7 @@ UGC Growth prépare l'import publicitaire...
 
 if (!ad) {
     return (
-      <main className="mx-auto flex min-h-[70vh] w-full max-w-4xl items-center px-4 py-10">
+      <main translate="no" className="notranslate mx-auto flex min-h-[70vh] w-full max-w-4xl items-center px-4 py-10">
         <div className="w-full rounded-3xl border border-red-500/20 bg-red-500/10 p-7">
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-red-300">
             Import impossible
@@ -358,14 +362,14 @@ if (!ad) {
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-10">
+    <main translate="no" className="notranslate mx-auto w-full max-w-6xl px-4 py-10">
       <header className="mb-8">
         <p className="text-sm font-semibold uppercase tracking-[0.22em] text-purple-400">
           UGC Growth · Import publicitaire
         </p>
 
         <h1 className="mt-3 text-3xl font-bold text-white">
-          {`Publicité ${platformLabel} détectée`}
+          {`Créatif ${platformLabel} détecté`}
         </h1>
 
         <p className="mt-3 max-w-2xl text-sm leading-6 text-white/55">
@@ -455,9 +459,10 @@ if (!ad) {
             </div>
           </div>
 
+          {ad.title && <div className="mt-6"><p className="text-xs uppercase tracking-wider text-white/35">Titre transmis par l’extension</p><p className="mt-1 text-sm text-white">{ad.title}</p></div>}
           <div className="mt-6">
             <p className="text-xs uppercase tracking-wider text-white/35">
-              Texte publicitaire
+              {platform === "youtube" ? "Description de la vidéo" : "Texte publicitaire"}
             </p>
 
             <div className="mt-2 max-h-80 overflow-y-auto rounded-2xl border border-white/10 bg-black/15 p-4">
@@ -552,7 +557,7 @@ if (!ad) {
                 <div>
                   <img
                     src={videoPoster}
-                    alt="Miniature de la publicité vidéo Meta"
+                    alt={`Miniature du contenu vidéo ${platformLabel}`}
                     className="aspect-video w-full object-contain"
                   />
                   <p className="px-4 py-3 text-xs text-amber-200/80">
@@ -574,7 +579,7 @@ if (!ad) {
                 />
               ) : (
                 <div className="flex aspect-video items-center justify-center p-6 text-center text-sm text-white/40">
-                  Média non accessible depuis cette annonce. Les informations textuelles peuvent rester analysables.
+                  {youtubeVideoId ? "Lecteur intégré YouTube disponible dans les résultats, sous réserve des restrictions de la source. Il ne fournit pas le fichier vidéo au moteur." : "Média non accessible depuis cette source. Les informations textuelles peuvent rester analysables."}
                 </div>
               )}
             </div>
@@ -635,7 +640,7 @@ if (!ad) {
 
               <p className="mt-2 text-sm leading-6 text-emerald-100/70">
                 {analysisResult.analysisMode === "metadata_only"
-                  ? "La vidéo Meta n'a pas été décodée. L'analyse concerne uniquement le texte et les informations publicitaires disponibles."
+                  ? `La vidéo ${platformLabel} n’a pas été décodée. Seules les informations textuelles disponibles ont été analysées.`
                   : "Résultat reçu. Les données audio, visuelles et techniques sont indiquées séparément selon leur disponibilité."}
               </p>
             </div>
@@ -651,13 +656,21 @@ if (!ad) {
           platform={platform}
         />
       ) : null}
-      {analysisResult && isVideoCreative ? (
+      {analysisResult && analysisResult.analysisMode !== "image" ? (
         <AdPerformanceForVideo
-          key={`meta-ad-data:${ad.libraryId || creativeUrl || sourceUrl || "unknown"}`}
-          videoName={`${ad.advertiserName || `Publicité ${platformLabel}`}${ad.libraryId ? ` · ID ${platformLabel} ${ad.libraryId}` : ""}`}
+          sourcePlatform={platform}
+          key={`${platform}-ad-data:${ad.libraryId || creativeUrl || sourceUrl || "unknown"}`}
+          videoName={`${ad.advertiserName || `Contenu ${platformLabel}`}${ad.libraryId ? ` · ID ${platformLabel} ${ad.libraryId}` : ""}`}
           analysis={analysisResult}
         />
       ) : null}
+      {analysisResult && <PrintCreativeReport result={analysisResult} name={ad.advertiserName || platformLabel} />}
+      {analysisResult && isVideoCreative && !extensionPlayerReady && (
+        <div className="rounded-2xl border border-white/10 p-4 text-sm text-white/70">
+          Si la source ne permet pas la lecture directe, utilisez le fichier vidéo original dont vous disposez légalement. Une nouvelle analyse de ce fichier évite de synchroniser un autre contenu avec les preuves existantes.
+          <a href={`/dashboard/analyze-upload?mode=video&sourcePlatform=${encodeURIComponent(platform)}`} className="ml-2 underline text-violet-300">Analyser le fichier MP4</a>
+        </div>
+      )}
       {analysisResult ? (
         <AnalysisResults
           youtubeVideoId={youtubeVideoId}

@@ -9,6 +9,21 @@ type Dict = Record<
   Lang,
   {
     navFeatures: string;
+    flow1Title: string;
+    flow1Desc: string;
+    flow2Title: string;
+    flow2Desc: string;
+    flow3Title: string;
+    flow3Desc: string;
+    gateTitle: string;
+    gateIntro: string;
+    gateEmail: string;
+    gateCancel: string;
+    gateBusy: string;
+    gateSubmit: string;
+    gateInvalid: string;
+    gateFailure: string;
+    gateUnknown: string;
     navPricing: string;
     navFAQ: string;
     navFeedback: string;
@@ -87,33 +102,25 @@ const dict: Dict = {
     navFeedback: "Feedback",
     navTerms: "CGU",
 
-    badge:
-      "Accès bêta privé — 7 jours gratuits • Analyse créative • Scripts • Campagnes",
-    heroTitle:
-      "Analyse les vidéos qui performent. Transforme les meilleurs angles en campagnes prêtes à tester.",
-    heroSubtitle:
-      "UGC Growth aide les créateurs, agences et marques e-commerce à comprendre pourquoi une vidéo fonctionne, identifier les hooks, angles, émotions et structures gagnantes, puis générer des scripts et idées de campagnes exploitables rapidement.",
+    badge: "Bêta privée — 7 jours gratuits • Intelligence publicitaire multicanale",
+    heroTitle: "Analysez vos publicités. Vérifiez les preuves. Décidez quoi tester.",
+    heroSubtitle: "UGC Growth aide les agences, media buyers et créateurs UGC à analyser leurs créations publicitaires, à examiner les preuves disponibles et à croiser leurs observations avec leurs données de performance importées.",
 
     ctaDashboard: "Tester gratuitement",
-    ctaOffers: "Voir le workflow",
+    ctaOffers: "Découvrir les fonctionnalités",
     ctaTerms: "Conditions",
 
-    featuresTitle: "Un workflow complet pour créer plus vite",
-    featuresSubtitle:
-      "Analyse créative, scripts, angles marketing et organisation campagne dans un seul espace.",
+    featuresTitle: "De la création publicitaire à la décision",
+    featuresSubtitle: "Meta, TikTok, Instagram, YouTube et fichiers MP4 : un espace d’analyse commun. L’accès aux médias dépend de la source ; certaines importations peuvent être partielles ou bloquées pendant la bêta.",
 
-    f1Title: "Analyse vidéo & audio",
-    f1Desc:
-      "Analyse une vidéo TikTok, YouTube ou un fichier uploadé pour détecter hook, structure, angle, psychologie et score viral.",
-    f2Title: "Script Engine",
-    f2Desc:
-      "Génère des hooks, scripts AIDA, CTA, shotlist et variantes prêtes à tourner.",
-    f3Title: "Angles marketing",
-    f3Desc:
-      "Trouve plus vite quoi dire, comment le dire et sous quel angle tester ta créa.",
-    f4Title: "Workflow campagnes",
-    f4Desc:
-      "Passe de l’analyse à l’idée de campagne, avec un brief plus clair et des scripts exploitables.",
+    f1Title: "Analyse multimodale",
+    f1Desc: "Explorez le hook, la structure, les procédés créatifs, les CTA, les paroles et les captures disponibles. Lecteur synchronisable et graphique gradué de variation de pixels lorsque la source le permet.",
+    f2Title: "Scripts et briefs créatifs",
+    f2Desc: "Générez des scripts, hooks, CTA, shotlists et briefs pour vos prochains tests.",
+    f3Title: "Preuves et contrôle qualité",
+    f3Desc: "Retrouvez les extraits sources, les observations et les limites de l’analyse. Les preuves ne garantissent pas l’exactitude de chaque interprétation.",
+    f4Title: "Données publicitaires et tests A/B",
+    f4Desc: "Associez un CSV de campagne à la bonne création, consultez les indicateurs disponibles et importez des séries horodatées réelles. Préparez des variantes A/B avec des KPI à mesurer, sans prédiction de résultats.",
     f5Title: "Accès bêta privé",
     f5Desc:
       "7 jours gratuits pour tester le produit, donner ton retour et accéder au workflow en avant-première.",
@@ -122,14 +129,13 @@ const dict: Dict = {
       "FR / EN / AR / ES / 中文 — pratique pour les équipes, créateurs et clients internationaux.",
 
     pricingTitle: "Accès bêta",
-    pricingSubtitle:
-      "Commence gratuitement, puis choisis un plan adapté à ton volume de création.",
+    pricingSubtitle: "Testez gratuitement pendant 7 jours, dans les limites de la bêta. Les offres payantes ne sont pas encore disponibles.",
 
     planBetaTitle: "Bêta privée",
     planBetaPrice: "0€ / 7 jours",
-    planBetaNote: "Accès limité — idéal pour tester le workflow",
+    planBetaNote: "Accès gratuit avec limites d’utilisation",
     planBetaB1: "Accès dashboard",
-    planBetaB2: "Analyse vidéo + Script Engine limité",
+    planBetaB2: "Analyse créative, import DATA et génération de scripts (usage limité)",
     planBetaB3: "Feedback prioritaire",
 
     planCreatorTitle: "Creator",
@@ -142,7 +148,7 @@ const dict: Dict = {
     planAgencyTitle: "Agency",
     planAgencyPrice: "Bientôt disponible",
     planAgencyNote: "Pour agences, freelances et gestion multi-clients",
-    planAgencyB1: "10 scripts Agency",
+    planAgencyB1: "Scripts et briefs Agency",
     planAgencyB2: "Pipeline campagnes",
     planAgencyB3: "Workflow avancé",
 
@@ -156,23 +162,20 @@ const dict: Dict = {
     whoC: "Marques e-commerce",
     whoD: "Freelances marketing et media buyers",
 
-    premiumTitle: "Ce qui rend une créa performante",
-    premiumSubtitle:
-      "Les meilleures vidéos combinent structure, émotion, timing et angle marketing.",
-    premiumA: "Hooks psychologiques",
-    premiumB: "Émotion et désir",
-    premiumC: "Positionnement clair",
+    premiumTitle: "Une analyse que vous pouvez examiner",
+    premiumSubtitle: "Nous distinguons les faits observés, les données importées, les interprétations et les informations indisponibles. Aucun score viral ni performance prédite.",
+    premiumA: "Preuves horodatées",
+    premiumB: "Rythme visuel : variations de pixels, pas attention",
+    premiumC: "Recommandations à tester",
 
     faqTitle: "FAQ",
     faqQ1: "La bêta est gratuite ?",
     faqA1:
       "Oui : 7 jours de test avec limites d’usage pour garder une expérience stable.",
     faqQ2: "Est-ce que je dois comprendre la technique ?",
-    faqA2:
-      "Non. Le but est simple : analyser, comprendre, générer et tester plus vite.",
-    faqQ3: "Puis-je proposer une amélioration ?",
-    faqA3:
-      "Oui. Les retours bêta sont prioritaires pour améliorer le produit rapidement.",
+    faqA2: "Non. Importez une création, examinez les observations et préparez vos prochains tests.",
+    faqQ3: "Les données publicitaires sont-elles récupérées automatiquement ?",
+    faqA3: "Non. Importez un CSV de la régie et confirmez la publicité correspondante. Les mesures vidéo ne sont pas des statistiques de performance.",
 
     feedbackTitle: "Feedback bêta",
     feedbackSubtitle:
@@ -180,6 +183,21 @@ const dict: Dict = {
     feedbackCTA: "Donner mon feedback",
 
     footer: "© UGC GROWTH — Bêta privée",
+    flow1Title: "Importer → Analyser",
+    flow1Desc: "Analysez vos créations vidéo selon les données accessibles sur chaque source.",
+    flow2Title: "Observer → Vérifier",
+    flow2Desc: "Examinez les preuves, les horodatages et les limites de chaque diagnostic.",
+    flow3Title: "Comparer → Tester",
+    flow3Desc: "Importez vos données et préparez des variantes créatives avec des KPI à mesurer.",
+    gateTitle: "Accès bêta",
+    gateIntro: "Renseignez votre e-mail pour poursuivre vers votre espace UGC Growth. La bêta est gratuite pendant 7 jours, avec des limites d’utilisation.",
+    gateEmail: "vous@exemple.com",
+    gateCancel: "Annuler",
+    gateBusy: "En cours…",
+    gateSubmit: "Continuer",
+    gateInvalid: "Saisissez une adresse e-mail valide.",
+    gateFailure: "Impossible de poursuivre. Réessayez.",
+    gateUnknown: "Une erreur est survenue. Réessayez.",
   },
 
   en: {
@@ -189,33 +207,25 @@ const dict: Dict = {
     navFeedback: "Feedback",
     navTerms: "Terms",
 
-    badge:
-      "Private beta — 7 days free • Creative analysis • Scripts • Campaign workflow",
-    heroTitle:
-      "Analyze videos that perform. Turn winning angles into campaigns ready to test.",
-    heroSubtitle:
-      "UGC Growth helps creators, agencies and e-commerce brands understand why a video works, identify hooks, angles, emotions and structures, then generate scripts and campaign ideas faster.",
+    badge: "Private beta — 7 days free • Multichannel ad intelligence",
+    heroTitle: "Analyze your ads. Check the evidence. Decide what to test.",
+    heroSubtitle: "UGC Growth helps agencies, media buyers and UGC creators analyze ad creatives, examine available evidence and connect their observations with imported performance data.",
 
     ctaDashboard: "Start free",
-    ctaOffers: "See workflow",
+    ctaOffers: "Explore features",
     ctaTerms: "Terms",
 
-    featuresTitle: "A complete workflow to create faster",
-    featuresSubtitle:
-      "Creative analysis, scripts, marketing angles and campaign organization in one workspace.",
+    featuresTitle: "From ad creative to decision",
+    featuresSubtitle: "Meta, TikTok, Instagram, YouTube and MP4 files in one analysis workspace. Media access depends on the source; some imports may be partial or blocked during beta.",
 
-    f1Title: "Video & audio analysis",
-    f1Desc:
-      "Analyze TikTok, YouTube or uploaded files to detect hooks, structure, angle, psychology and viral score.",
-    f2Title: "Script Engine",
-    f2Desc:
-      "Generate hooks, AIDA scripts, CTAs, shotlists and variants ready to film.",
-    f3Title: "Marketing angles",
-    f3Desc:
-      "Find what to say, how to say it and which angle to test faster.",
-    f4Title: "Campaign workflow",
-    f4Desc:
-      "Move from analysis to campaign idea with clearer briefs and usable scripts.",
+    f1Title: "Multimodal analysis",
+    f1Desc: "Explore the hook, structure, creative techniques, CTAs, speech and available frames. Synchronized playback and a graduated pixel-change chart when the source permits.",
+    f2Title: "Creative scripts and briefs",
+    f2Desc: "Generate scripts, hooks, CTAs, shot lists and briefs for your next tests.",
+    f3Title: "Evidence and quality review",
+    f3Desc: "Inspect source excerpts, observations and analysis limitations. Evidence does not guarantee every interpretation is correct.",
+    f4Title: "Ad data and A/B tests",
+    f4Desc: "Match a campaign CSV to the correct creative, review available metrics and import real time-indexed series. Prepare A/B variants with KPIs to measure, without predicting results.",
     f5Title: "Private beta access",
     f5Desc:
       "7 free days to test the product, share feedback and access the workflow early.",
@@ -223,14 +233,13 @@ const dict: Dict = {
     f6Desc: "FR / EN / AR / ES / 中文 — built for international teams.",
 
     pricingTitle: "Beta access",
-    pricingSubtitle:
-      "Start free, then choose a plan adapted to your creative volume.",
+    pricingSubtitle: "Try free for 7 days within beta usage limits. Paid plans are not yet available.",
 
     planBetaTitle: "Private beta",
     planBetaPrice: "€0 / 7 days",
-    planBetaNote: "Limited access — ideal to test the workflow",
+    planBetaNote: "Free access with usage limits",
     planBetaB1: "Dashboard access",
-    planBetaB2: "Video analysis + limited Script Engine",
+    planBetaB2: "Creative analysis, data import and script generation (limited usage)",
     planBetaB3: "Priority feedback",
 
     planCreatorTitle: "Creator",
@@ -243,7 +252,7 @@ const dict: Dict = {
     planAgencyTitle: "Agency",
     planAgencyPrice: "Coming soon",
     planAgencyNote: "For agencies, freelancers and multi-client work",
-    planAgencyB1: "10 Agency scripts",
+    planAgencyB1: "Agency scripts and briefs",
     planAgencyB2: "Campaign pipeline",
     planAgencyB3: "Advanced workflow",
 
@@ -257,23 +266,20 @@ const dict: Dict = {
     whoC: "E-commerce brands",
     whoD: "Marketing freelancers and media buyers",
 
-    premiumTitle: "What makes a creative perform",
-    premiumSubtitle:
-      "The best videos combine structure, emotion, timing and marketing angle.",
-    premiumA: "Psychological hooks",
-    premiumB: "Emotion and desire",
-    premiumC: "Clear positioning",
+    premiumTitle: "Analysis you can examine",
+    premiumSubtitle: "We distinguish observations, imported data, interpretations and unavailable information. No viral score or predicted performance.",
+    premiumA: "Time-coded evidence",
+    premiumB: "Visual rhythm: pixel changes, not attention",
+    premiumC: "Recommendations to test",
 
     faqTitle: "FAQ",
     faqQ1: "Is the beta free?",
     faqA1:
       "Yes: 7 days with usage limits to keep the experience stable.",
     faqQ2: "Do I need to understand the technical side?",
-    faqA2:
-      "No. The goal is simple: analyze, understand, generate and test faster.",
-    faqQ3: "Can I request an improvement?",
-    faqA3:
-      "Yes. Beta feedback is prioritized to improve the product quickly.",
+    faqA2: "No. Import a creative, review observations and prepare your next tests.",
+    faqQ3: "Is advertising data collected automatically?",
+    faqA3: "No. Import a CSV from your ad platform and confirm the matching ad. Video measurements are not performance statistics.",
 
     feedbackTitle: "Beta feedback",
     feedbackSubtitle:
@@ -281,6 +287,21 @@ const dict: Dict = {
     feedbackCTA: "Give feedback",
 
     footer: "© UGC GROWTH — Private beta",
+    flow1Title: "Import → Analyze",
+    flow1Desc: "Analyze video creatives using the data available from each source.",
+    flow2Title: "Observe → Verify",
+    flow2Desc: "Review evidence, timestamps and diagnostic limitations.",
+    flow3Title: "Compare → Test",
+    flow3Desc: "Import your data and prepare creative variants with KPIs to measure.",
+    gateTitle: "Beta access",
+    gateIntro: "Enter your email to continue to your UGC Growth workspace. The beta is free for 7 days, subject to usage limits.",
+    gateEmail: "you@example.com",
+    gateCancel: "Cancel",
+    gateBusy: "Working…",
+    gateSubmit: "Continue",
+    gateInvalid: "Enter a valid email address.",
+    gateFailure: "Unable to continue. Please try again.",
+    gateUnknown: "Something went wrong. Please try again.",
   },
 
   ar: {
@@ -290,42 +311,38 @@ const dict: Dict = {
     navFeedback: "ملاحظات",
     navTerms: "الشروط",
 
-    badge: "بيتا خاصة — 7 أيام مجانًا • تحليل إبداعي • سكربتات • حملات",
-    heroTitle:
-      "حلّل الفيديوهات التي تنجح. وحوّل الزوايا القوية إلى حملات جاهزة للاختبار.",
-    heroSubtitle:
-      "UGC Growth يساعد المبدعين والوكالات والمتاجر على فهم لماذا ينجح المحتوى، واستخراج الهوكات والزوايا والمشاعر ثم إنشاء سكربتات وأفكار حملات بسرعة.",
+    badge: "بيتا خاصة — 7 أيام مجانًا • ذكاء إعلاني متعدد القنوات",
+    heroTitle: "حلّل إعلاناتك. راجع الأدلة. قرّر ما ستختبره.",
+    heroSubtitle: "يساعد UGC Growth الوكالات ومشتري الإعلانات ومنشئي محتوى UGC على تحليل الإعلانات وفحص الأدلة المتاحة وربط الملاحظات ببيانات الأداء المستوردة.",
 
     ctaDashboard: "ابدأ مجانًا",
-    ctaOffers: "شاهد workflow",
+    ctaOffers: "استكشف الميزات",
     ctaTerms: "الشروط",
 
-    featuresTitle: "Workflow كامل للإنتاج أسرع",
-    featuresSubtitle:
-      "تحليل إبداعي، سكربتات، زوايا تسويقية وتنظيم الحملات في مكان واحد.",
+    featuresTitle: "من المحتوى الإعلاني إلى القرار",
+    featuresSubtitle: "Meta وTikTok وInstagram وYouTube وملفات MP4 في مساحة تحليل واحدة. يعتمد الوصول إلى الوسائط على المصدر؛ قد يكون بعض الاستيراد جزئياً أو متعذراً خلال النسخة التجريبية.",
 
-    f1Title: "تحليل فيديو وصوت",
-    f1Desc:
-      "حلّل TikTok أو YouTube أو الملفات المرفوعة لاستخراج الهوك والبنية والزاوية.",
-    f2Title: "Script Engine",
-    f2Desc: "أنشئ هوكات وسكربتات وCTA وshotlist جاهزة للتصوير.",
-    f3Title: "زوايا تسويقية",
-    f3Desc: "اعرف ماذا تقول وكيف تقوله وأي زاوية تختبرها.",
-    f4Title: "Workflow الحملات",
-    f4Desc: "حوّل التحليل إلى فكرة حملة وbrief واضح وسكربتات قابلة للتنفيذ.",
+    f1Title: "تحليل متعدد الوسائط",
+    f1Desc: "استكشف الافتتاحية والبنية والأساليب الإبداعية والدعوات إلى الإجراء والكلام واللقطات المتاحة. مشغل متزامن ورسم بياني مدرّج لتغير البكسلات عندما يسمح المصدر بذلك.",
+    f2Title: "نصوص وموجزات إبداعية",
+    f2Desc: "أنشئ نصوصاً وافتتاحيات ودعوات إلى الإجراء وقوائم لقطات وموجزات لاختباراتك القادمة.",
+    f3Title: "الأدلة ومراجعة الجودة",
+    f3Desc: "راجع مقتطفات المصادر والملاحظات وحدود التحليل. لا تضمن الأدلة صحة كل تفسير.",
+    f4Title: "البيانات الإعلانية واختبارات A/B",
+    f4Desc: "اربط ملف CSV للحملة بالمحتوى الصحيح، وراجع المؤشرات المتاحة واستورد القياسات الزمنية الفعلية. أعد نسخ A/B مع مؤشرات لقياسها دون توقع النتائج.",
     f5Title: "دخول بيتا خاص",
     f5Desc: "7 أيام مجانية لتجربة المنتج وإرسال الملاحظات.",
     f6Title: "متعدد اللغات",
     f6Desc: "FR / EN / AR / ES / 中文 — مناسب للفرق الدولية.",
 
     pricingTitle: "دخول البيتا",
-    pricingSubtitle: "ابدأ مجانًا ثم اختر الخطة المناسبة لحجم إنتاجك.",
+    pricingSubtitle: "جرّب مجاناً لمدة 7 أيام ضمن حدود البيتا. الخطط المدفوعة غير متاحة بعد.",
 
     planBetaTitle: "بيتا خاصة",
     planBetaPrice: "0€ / 7 أيام",
-    planBetaNote: "دخول محدود — مناسب لتجربة workflow",
+    planBetaNote: "وصول مجاني ضمن حدود الاستخدام",
     planBetaB1: "دخول dashboard",
-    planBetaB2: "تحليل فيديو + Script Engine محدود",
+    planBetaB2: "تحليل المحتوى واستيراد البيانات وإنشاء النصوص (استخدام محدود)",
     planBetaB3: "ملاحظات أولوية",
 
     planCreatorTitle: "Creator",
@@ -338,7 +355,7 @@ const dict: Dict = {
     planAgencyTitle: "Agency",
     planAgencyPrice: "قريبًا",
     planAgencyNote: "للوكالات والفريلانسرز والعملاء المتعددين",
-    planAgencyB1: "10 سكربتات Agency",
+    planAgencyB1: "نصوص وموجزات للوكالات",
     planAgencyB2: "Pipeline حملات",
     planAgencyB3: "Workflow متقدم",
 
@@ -351,25 +368,40 @@ const dict: Dict = {
     whoC: "علامات التجارة الإلكترونية",
     whoD: "فريلانسرز التسويق وmedia buyers",
 
-    premiumTitle: "ما الذي يجعل الإبداع قويًا",
-    premiumSubtitle: "أفضل الفيديوهات تجمع بين البنية والعاطفة والتوقيت والزاوية.",
-    premiumA: "هوكات نفسية",
-    premiumB: "العاطفة والرغبة",
-    premiumC: "تموضع واضح",
+    premiumTitle: "تحليل يمكنك مراجعته",
+    premiumSubtitle: "نفصل الملاحظات والبيانات المستوردة والتفسيرات والمعلومات غير المتاحة. لا درجات للانتشار ولا توقعات للأداء.",
+    premiumA: "أدلة مرتبطة بالتوقيت",
+    premiumB: "الإيقاع البصري: تغير البكسلات وليس الانتباه",
+    premiumC: "توصيات للاختبار",
 
     faqTitle: "الأسئلة الشائعة",
     faqQ1: "هل البيتا مجانية؟",
     faqA1: "نعم: 7 أيام مع حدود استخدام للحفاظ على الاستقرار.",
     faqQ2: "هل أحتاج لفهم التقنية؟",
-    faqA2: "لا. الهدف بسيط: تحليل، فهم، إنشاء واختبار أسرع.",
-    faqQ3: "هل أستطيع طلب تحسين؟",
-    faqA3: "نعم. ملاحظات البيتا أولوية.",
+    faqA2: "لا. استورد إعلاناً وراجع الملاحظات وأعد اختباراتك القادمة.",
+    faqQ3: "هل تُجمع البيانات الإعلانية تلقائياً؟",
+    faqA3: "لا. استورد ملف CSV من منصة الإعلانات وأكّد الإعلان المطابق. قياسات الفيديو ليست إحصاءات الأداء.",
 
     feedbackTitle: "ملاحظات البيتا",
     feedbackSubtitle: "ساعدنا على تحسين UGC Growth.",
     feedbackCTA: "إرسال feedback",
 
     footer: "© UGC GROWTH — بيتا خاصة",
+    flow1Title: "استيراد ثم تحليل",
+    flow1Desc: "حلّل الفيديو وفق البيانات المتاحة لكل مصدر.",
+    flow2Title: "ملاحظة ثم تحقق",
+    flow2Desc: "راجع الأدلة والتوقيت وحدود التشخيص.",
+    flow3Title: "مقارنة ثم اختبار",
+    flow3Desc: "استورد بياناتك وأعد نسخاً بديلة مع مؤشرات لقياسها.",
+    gateTitle: "الوصول إلى النسخة التجريبية",
+    gateIntro: "أدخل بريدك الإلكتروني للانتقال إلى مساحة UGC Growth. النسخة التجريبية مجانية لمدة 7 أيام ضمن حدود الاستخدام.",
+    gateEmail: "you@example.com",
+    gateCancel: "إلغاء",
+    gateBusy: "جارٍ المتابعة…",
+    gateSubmit: "متابعة",
+    gateInvalid: "أدخل عنوان بريد إلكتروني صالحاً.",
+    gateFailure: "تعذرت المتابعة. حاول مرة أخرى.",
+    gateUnknown: "حدث خطأ. حاول مرة أخرى.",
   },
 
   es: {
@@ -379,33 +411,25 @@ const dict: Dict = {
     navFeedback: "Feedback",
     navTerms: "Términos",
 
-    badge:
-      "Beta privada — 7 días gratis • Análisis creativo • Scripts • Campañas",
-    heroTitle:
-      "Analiza videos que funcionan. Convierte los mejores ángulos en campañas listas para probar.",
-    heroSubtitle:
-      "UGC Growth ayuda a creadores, agencias y marcas e-commerce a entender por qué un video funciona, identificar hooks, ángulos y emociones, y generar scripts e ideas de campaña rápidamente.",
+    badge: "Beta privada — 7 días gratis • Inteligencia publicitaria multicanal",
+    heroTitle: "Analiza tus anuncios. Verifica las pruebas. Decide qué probar.",
+    heroSubtitle: "UGC Growth ayuda a agencias, media buyers y creadores UGC a analizar anuncios, examinar las pruebas disponibles y relacionar sus observaciones con datos de rendimiento importados.",
 
     ctaDashboard: "Probar gratis",
-    ctaOffers: "Ver workflow",
+    ctaOffers: "Descubrir funciones",
     ctaTerms: "Términos",
 
-    featuresTitle: "Un workflow completo para crear más rápido",
-    featuresSubtitle:
-      "Análisis creativo, scripts, ángulos de marketing y organización de campañas en un solo espacio.",
+    featuresTitle: "De la creatividad publicitaria a la decisión",
+    featuresSubtitle: "Meta, TikTok, Instagram, YouTube y archivos MP4 en un espacio de análisis. El acceso a los medios depende de la fuente; algunas importaciones pueden ser parciales o estar bloqueadas durante la beta.",
 
-    f1Title: "Análisis video y audio",
-    f1Desc:
-      "Analiza TikTok, YouTube o archivos subidos para detectar hook, estructura, ángulo y score viral.",
-    f2Title: "Script Engine",
-    f2Desc:
-      "Genera hooks, scripts AIDA, CTA, shotlist y variantes listas para grabar.",
-    f3Title: "Ángulos de marketing",
-    f3Desc:
-      "Encuentra qué decir, cómo decirlo y qué ángulo probar más rápido.",
-    f4Title: "Workflow campañas",
-    f4Desc:
-      "Pasa del análisis a una idea de campaña con briefs claros y scripts accionables.",
+    f1Title: "Análisis multimodal",
+    f1Desc: "Explora la apertura, estructura, recursos creativos, CTA, diálogo y fotogramas disponibles. Reproducción sincronizable y gráfico graduado de cambios de píxeles cuando la fuente lo permite.",
+    f2Title: "Guiones y briefs creativos",
+    f2Desc: "Genera guiones, hooks, CTA, listas de planos y briefs para tus próximas pruebas.",
+    f3Title: "Pruebas y control de calidad",
+    f3Desc: "Consulta extractos, observaciones y límites del análisis. Las pruebas no garantizan que toda interpretación sea correcta.",
+    f4Title: "Datos publicitarios y pruebas A/B",
+    f4Desc: "Vincula un CSV de campaña con la creatividad correcta, consulta los indicadores disponibles e importa series temporales reales. Prepara variantes A/B con KPI que medir, sin predecir resultados.",
     f5Title: "Acceso beta privado",
     f5Desc:
       "7 días gratis para probar el producto, compartir feedback y acceder antes.",
@@ -414,14 +438,13 @@ const dict: Dict = {
       "FR / EN / AR / ES / 中文 — útil para equipos internacionales.",
 
     pricingTitle: "Acceso beta",
-    pricingSubtitle:
-      "Empieza gratis y luego elige un plan adaptado a tu volumen creativo.",
+    pricingSubtitle: "Prueba gratis durante 7 días con límites de uso beta. Los planes de pago aún no están disponibles.",
 
     planBetaTitle: "Beta privada",
     planBetaPrice: "0€ / 7 días",
-    planBetaNote: "Acceso limitado — ideal para probar el workflow",
+    planBetaNote: "Acceso gratuito con límites de uso",
     planBetaB1: "Acceso dashboard",
-    planBetaB2: "Análisis video + Script Engine limitado",
+    planBetaB2: "Análisis creativo, importación de datos y generación de guiones (uso limitado)",
     planBetaB3: "Feedback prioritario",
 
     planCreatorTitle: "Creator",
@@ -434,7 +457,7 @@ const dict: Dict = {
     planAgencyTitle: "Agency",
     planAgencyPrice: "Próximamente",
     planAgencyNote: "Para agencias, freelancers y multi-clientes",
-    planAgencyB1: "10 scripts Agency",
+    planAgencyB1: "Guiones y briefs Agency",
     planAgencyB2: "Pipeline campañas",
     planAgencyB3: "Workflow avanzado",
 
@@ -448,27 +471,40 @@ const dict: Dict = {
     whoC: "Marcas e-commerce",
     whoD: "Freelancers marketing y media buyers",
 
-    premiumTitle: "Qué hace que una creatividad funcione",
-    premiumSubtitle:
-      "Los mejores videos combinan estructura, emoción, timing y ángulo.",
-    premiumA: "Hooks psicológicos",
-    premiumB: "Emoción y deseo",
-    premiumC: "Posicionamiento claro",
+    premiumTitle: "Un análisis que puedes examinar",
+    premiumSubtitle: "Distinguimos observaciones, datos importados, interpretaciones e información no disponible. Sin puntuación viral ni predicción de rendimiento.",
+    premiumA: "Pruebas con marcas de tiempo",
+    premiumB: "Ritmo visual: variación de píxeles, no atención",
+    premiumC: "Recomendaciones para probar",
 
     faqTitle: "FAQ",
     faqQ1: "¿La beta es gratis?",
     faqA1: "Sí: 7 días con límites de uso para mantener estabilidad.",
     faqQ2: "¿Necesito entender la parte técnica?",
-    faqA2:
-      "No. El objetivo es simple: analizar, entender, generar y probar más rápido.",
-    faqQ3: "¿Puedo pedir una mejora?",
-    faqA3: "Sí. El feedback beta es prioritario.",
+    faqA2: "No. Importa una creatividad, revisa las observaciones y prepara tus próximas pruebas.",
+    faqQ3: "¿Los datos publicitarios se recopilan automáticamente?",
+    faqA3: "No. Importa un CSV de la plataforma publicitaria y confirma el anuncio correspondiente. Las mediciones de vídeo no son estadísticas de rendimiento.",
 
     feedbackTitle: "Feedback beta",
     feedbackSubtitle: "Ayúdanos a mejorar UGC Growth.",
     feedbackCTA: "Dar feedback",
 
     footer: "© UGC GROWTH — Beta privada",
+    flow1Title: "Importar → Analizar",
+    flow1Desc: "Analiza vídeos según los datos accesibles de cada fuente.",
+    flow2Title: "Observar → Verificar",
+    flow2Desc: "Revisa las pruebas, marcas temporales y límites del diagnóstico.",
+    flow3Title: "Comparar → Probar",
+    flow3Desc: "Importa tus datos y prepara variantes con KPI que medir.",
+    gateTitle: "Acceso beta",
+    gateIntro: "Introduce tu correo para continuar a tu espacio de UGC Growth. La beta es gratuita durante 7 días, con límites de uso.",
+    gateEmail: "tu@ejemplo.com",
+    gateCancel: "Cancelar",
+    gateBusy: "Procesando…",
+    gateSubmit: "Continuar",
+    gateInvalid: "Introduce un correo electrónico válido.",
+    gateFailure: "No se pudo continuar. Inténtalo de nuevo.",
+    gateUnknown: "Ha ocurrido un error. Inténtalo de nuevo.",
   },
 
   zh: {
@@ -478,40 +514,38 @@ const dict: Dict = {
     navFeedback: "反馈",
     navTerms: "条款",
 
-    badge: "私人测试版 — 免费 7 天 • 创意分析 • 脚本 • Campaign workflow",
-    heroTitle: "分析有效视频。把优秀角度转化为可测试的 Campaign。",
-    heroSubtitle:
-      "UGC Growth 帮助创作者、机构和电商品牌理解视频为什么有效，识别 hooks、角度、情绪和结构，并快速生成脚本和 Campaign 想法。",
+    badge: "私有测试版 — 免费 7 天 • 多渠道广告智能分析",
+    heroTitle: "分析广告，核查证据，决定测试方向。",
+    heroSubtitle: "UGC Growth 帮助代理机构、媒体投放人员和 UGC 创作者分析广告素材、检查可用证据，并结合导入的实际表现数据。",
 
     ctaDashboard: "免费开始",
-    ctaOffers: "查看 workflow",
+    ctaOffers: "查看功能",
     ctaTerms: "条款",
 
-    featuresTitle: "更快创作的完整 workflow",
-    featuresSubtitle:
-      "创意分析、脚本、营销角度和 Campaign 组织集中在一个空间。",
+    featuresTitle: "从广告素材到创意决策",
+    featuresSubtitle: "Meta、TikTok、Instagram、YouTube 和 MP4 文件共用一个分析空间。媒体访问取决于来源；测试期间部分导入可能不完整或受阻。",
 
-    f1Title: "视频和音频分析",
-    f1Desc: "分析 TikTok、YouTube 或上传文件，识别 hook、结构和角度。",
-    f2Title: "Script Engine",
-    f2Desc: "生成 hooks、AIDA scripts、CTA、shotlist 和变体。",
-    f3Title: "营销角度",
-    f3Desc: "更快找到说什么、怎么说、测试哪个角度。",
-    f4Title: "Campaign workflow",
-    f4Desc: "从分析到 Campaign 想法、brief 和可执行脚本。",
+    f1Title: "多模态分析",
+    f1Desc: "探索开场、结构、创意手法、行动号召、语音及可用画面。来源允许时提供同步播放及带刻度的像素变化图。",
+    f2Title: "创意脚本与简报",
+    f2Desc: "为后续测试生成脚本、开场、行动号召、镜头清单和创意简报。",
+    f3Title: "证据与质量复核",
+    f3Desc: "检查来源片段、观察结果及分析局限。证据不能保证每项解释都正确。",
+    f4Title: "广告数据与 A/B 测试",
+    f4Desc: "将广告活动 CSV 与正确的素材关联，查看可用指标并导入真实时间序列。准备 A/B 版本和待测 KPI，不预测结果。",
     f5Title: "私人测试访问",
     f5Desc: "免费 7 天测试产品并提交反馈。",
     f6Title: "多语言",
     f6Desc: "FR / EN / AR / ES / 中文 — 适合国际团队。",
 
     pricingTitle: "测试版访问",
-    pricingSubtitle: "先免费开始，再选择适合创作量的方案。",
+    pricingSubtitle: "免费试用 7 天，受测试版使用限制。付费方案尚未开放。",
 
     planBetaTitle: "私人测试版",
     planBetaPrice: "€0 / 7 天",
-    planBetaNote: "限制访问 — 适合测试 workflow",
+    planBetaNote: "免费访问，受使用限制",
     planBetaB1: "Dashboard access",
-    planBetaB2: "视频分析 + 限制版 Script Engine",
+    planBetaB2: "创意分析、数据导入与脚本生成（使用受限）",
     planBetaB3: "优先反馈",
 
     planCreatorTitle: "Creator",
@@ -524,7 +558,7 @@ const dict: Dict = {
     planAgencyTitle: "Agency",
     planAgencyPrice: "即将推出",
     planAgencyNote: "适合机构、自由职业者和多客户管理",
-    planAgencyB1: "10 Agency scripts",
+    planAgencyB1: "Agency 脚本与简报",
     planAgencyB2: "Campaign pipeline",
     planAgencyB3: "Advanced workflow",
 
@@ -537,25 +571,40 @@ const dict: Dict = {
     whoC: "电商品牌",
     whoD: "营销自由职业者和 media buyers",
 
-    premiumTitle: "什么让创意表现更好",
-    premiumSubtitle: "最好的视频结合结构、情绪、时机和营销角度。",
-    premiumA: "心理 hooks",
-    premiumB: "情绪与欲望",
-    premiumC: "清晰定位",
+    premiumTitle: "可核查的分析",
+    premiumSubtitle: "区分观察事实、导入数据、解释和不可用信息。不提供病毒传播评分或预测表现。",
+    premiumA: "带时间戳的证据",
+    premiumB: "视觉节奏：像素变化而非注意力",
+    premiumC: "待测试的建议",
 
     faqTitle: "常见问题",
     faqQ1: "测试版免费吗？",
     faqA1: "是的：免费 7 天，并带有使用限制以保证稳定。",
     faqQ2: "需要懂技术吗？",
-    faqA2: "不需要。目标很简单：分析、理解、生成并更快测试。",
-    faqQ3: "可以提出改进建议吗？",
-    faqA3: "可以。测试反馈会优先处理。",
+    faqA2: "不需要。导入素材、查看观察结果并准备下一轮测试。",
+    faqQ3: "广告数据会自动获取吗？",
+    faqA3: "不会。请导入广告平台的 CSV 文件并确认对应广告。视频技术测量不代表广告表现。",
 
     feedbackTitle: "测试反馈",
     feedbackSubtitle: "帮助我们改进 UGC Growth。",
     feedbackCTA: "提交反馈",
 
     footer: "© UGC GROWTH — 私人测试版",
+    flow1Title: "导入 → 分析",
+    flow1Desc: "根据各来源可用的数据分析视频素材。",
+    flow2Title: "观察 → 核查",
+    flow2Desc: "查看证据、时间戳与诊断局限。",
+    flow3Title: "对比 → 测试",
+    flow3Desc: "导入数据并准备包含待测 KPI 的创意版本。",
+    gateTitle: "测试版访问",
+    gateIntro: "输入电子邮件以进入 UGC Growth 工作区。测试版免费试用 7 天，受使用限制。",
+    gateEmail: "you@example.com",
+    gateCancel: "取消",
+    gateBusy: "处理中…",
+    gateSubmit: "继续",
+    gateInvalid: "请输入有效的电子邮件地址。",
+    gateFailure: "无法继续，请重试。",
+    gateUnknown: "发生错误，请重试。",
   },
 };
 
@@ -638,6 +687,7 @@ export default function Landing() {
   const [betaLoading, setBetaLoading] = useState(false);
   const [betaError, setBetaError] = useState("");
 
+  // UGC_LANDING_MULTILINGUAL_V190_FINAL
   const t = useMemo(() => dict[lang], [lang]);
   const isRTL = lang === "ar";
 
@@ -653,7 +703,7 @@ export default function Landing() {
     setBetaError("");
 
     if (!betaEmail.trim() || !betaEmail.includes("@")) {
-      setBetaError("Entre un email valide.");
+      setBetaError(t.gateInvalid);
       return;
     }
 
@@ -671,12 +721,12 @@ export default function Landing() {
       const data = await r.json();
 
       if (!r.ok || !data?.ok) {
-        throw new Error(data?.error || "Impossible d'envoyer l'email.");
+        throw new Error(t.gateFailure);
       }
 
       window.location.href = "/dashboard";
     } catch (e: any) {
-      setBetaError(e?.message || "Erreur inconnue.");
+      setBetaError(t.gateUnknown);
     } finally {
       setBetaLoading(false);
     }
@@ -688,12 +738,12 @@ export default function Landing() {
       dir={isRTL ? "rtl" : "ltr"}
       lang={lang}
     >
-      <header className="mx-auto flex max-w-6xl items-center justify-between gap-6 px-6 py-10">
+      <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-6 py-10">
         <div className="flex items-center gap-3">
           <div className="h-10 w-10 rounded-xl bg-purple-600/80" />
           <div className="leading-tight">
             <div className="font-semibold">UGC GROWTH</div>
-            <div className="text-xs text-white/60">Private beta</div>
+            <div className="text-xs text-white/60">{t.planBetaTitle}</div>
           </div>
         </div>
 
@@ -715,7 +765,7 @@ export default function Landing() {
           </Link>
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {(Object.keys(langLabel) as Lang[]).map((l) => (
             <LangButton
               key={l}
@@ -767,24 +817,21 @@ export default function Landing() {
 
           <div className="mt-10 grid gap-4 md:grid-cols-3">
             <div className="rounded-2xl border border-white/10 bg-black/20 p-5">
-              <div className="font-semibold">Analyse → Scripts</div>
+              <div className="font-semibold">{t.flow1Title}</div>
               <div className="mt-2 text-sm text-white/70">
-                Détecte ce qui fonctionne dans une vidéo et transforme l’insight
-                en scripts prêts à tourner.
+                {t.flow1Desc}
               </div>
             </div>
             <div className="rounded-2xl border border-white/10 bg-black/20 p-5">
-              <div className="font-semibold">Hooks → Angles</div>
+              <div className="font-semibold">{t.flow2Title}</div>
               <div className="mt-2 text-sm text-white/70">
-                Identifie les accroches, émotions et angles qui peuvent guider
-                tes prochains tests.
+                {t.flow2Desc}
               </div>
             </div>
             <div className="rounded-2xl border border-white/10 bg-black/20 p-5">
-              <div className="font-semibold">Scripts → Campagnes</div>
+              <div className="font-semibold">{t.flow3Title}</div>
               <div className="mt-2 text-sm text-white/70">
-                Organise tes idées, briefs et campagnes pour produire avec plus
-                de clarté.
+                {t.flow3Desc}
               </div>
             </div>
           </div>
@@ -901,15 +948,15 @@ export default function Landing() {
       {showEmailGate && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 px-4">
           <div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#111118] p-6 text-white shadow-2xl">
-            <h3 className="text-2xl font-bold">Accès bêta</h3>
+            <h3 className="text-2xl font-bold">{t.gateTitle}</h3>
             <p className="mt-2 text-white/70">
-              Entre ton email pour activer ton accès et ouvrir le dashboard.
+              {t.gateIntro}
             </p>
 
             <div className="mt-5 space-y-3">
               <input
                 type="email"
-                placeholder="ton@email.com"
+                placeholder={t.gateEmail} aria-label={t.gateEmail} dir="ltr"
                 value={betaEmail}
                 onChange={(e) => setBetaEmail(e.target.value)}
                 className="w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-white/40"
@@ -928,7 +975,7 @@ export default function Landing() {
                   }}
                   className="flex-1 rounded-xl border border-white/15 px-4 py-3 text-white/80 hover:border-white/30 hover:text-white"
                 >
-                  Annuler
+                  {t.gateCancel}
                 </button>
 
                 <button
@@ -936,7 +983,7 @@ export default function Landing() {
                   disabled={betaLoading}
                   className="flex-1 rounded-xl bg-violet-600 px-4 py-3 font-semibold text-white hover:bg-violet-500 disabled:opacity-60"
                 >
-                  {betaLoading ? "Activation..." : "Activer mon accès"}
+                  {betaLoading ? t.gateBusy : t.gateSubmit}
                 </button>
               </div>
             </div>

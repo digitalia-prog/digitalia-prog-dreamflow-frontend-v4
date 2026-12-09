@@ -2,6 +2,7 @@
 
 import { readPreferredLocale, UPLOAD_LANGUAGE_LABELS, localeFromUploadLabel, savePreferredLocale, REPORT_LANGUAGES } from "@/lib/ugcReportLocale";
 import SaveCreative from "@/components/SaveCreative";
+import LocalAuthorizedTabCapture from "@/components/LocalAuthorizedTabCapture";
 import PrintCreativeReport from "@/components/PrintCreativeReport";
 import VideoIntelligenceCoverage from "@/components/VideoIntelligenceCoverage";
 import VideoIntelligenceTimeline from "@/components/VideoIntelligenceTimeline";
@@ -193,6 +194,7 @@ export default function AnalyzeUploadPage() {
   const [audience, setAudience] = useState("");
   const [extraNotes, setExtraNotes] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [captureFile, setCaptureFile] = useState<File | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -312,6 +314,8 @@ export default function AnalyzeUploadPage() {
         throw new Error(mode === "video_file" ? "Ajoute un fichier vidéo." : "Ajoute un fichier audio.");
       }
 
+      const captureNote = "Source : enregistrement autorisé d’un onglet, pas fichier original. Les timecodes sont relatifs à la capture. L’interface de la plateforme et les sons externes éventuels ne font pas partie de la création originale.";
+      const effectiveNotes = file === captureFile ? [extraNotes, captureNote].filter(Boolean).join("\n") : extraNotes;
       // Le media lourd contourne Vercel et part directement vers le worker.
       const ticketResponse = await fetch("/api/worker-ticket", {
           method: "POST",
@@ -368,7 +372,7 @@ export default function AnalyzeUploadPage() {
           visualForm.append("file", file);
           visualForm.append("transcript", transcript);
           visualForm.append("language", reportLanguage);
-          visualForm.append("context", JSON.stringify({ sourcePlatform: platform, product: offer, audience, notes: extraNotes }));
+          visualForm.append("context", JSON.stringify({ sourcePlatform: platform, product: offer, audience, notes: effectiveNotes }));
           const visualResponse = await fetch(`${VIDEO_WORKER_URL}/visual-analyze-upload`, {
             headers: { "X-UGC-Upload-Ticket": tickets.visual },
             method: "POST", body: visualForm,
@@ -397,7 +401,7 @@ export default function AnalyzeUploadPage() {
           language: reportLanguage,
           offer,
           audience,
-          extraNotes,
+          extraNotes: effectiveNotes,
           uploadType: mode === "video_file" ? "video" : "audio",
         }),
       });
@@ -473,6 +477,13 @@ export default function AnalyzeUploadPage() {
                   <div className="mt-2 text-sm text-white/45">{file ? "Le fichier est prêt pour l’analyse." : mode === "video_file" ? "MP4, MOV, WEBM, MKV, AVI ou MPEG" : "MP3, WAV, M4A, MPGA, MPEG ou WEBM"}</div>
                 </label>
               )}
+              {mode === "video_file" && <LocalAuthorizedTabCapture disabled={loading} onStart={() => { setFile(null); setResult(null); setError(""); }} onFile={(recorded) => {
+                setFile(recorded);
+                setCaptureFile(recorded);
+                setResult(null);
+                setError("");
+                setPlatform("Instagram Reels");
+              }} />}
             </div>
 
             <div className="mt-5 overflow-hidden rounded-[24px] border border-white/[0.07] bg-white/[0.018]">

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { readPreferredLocale, savePreferredLocale } from "@/lib/ugcReportLocale";
 
 type Lang = "fr" | "en" | "ar" | "es" | "zh";
 
@@ -682,6 +683,8 @@ function LangButton({
 
 export default function Landing() {
   const [lang, setLang] = useState<Lang>("fr");
+  useEffect(()=>{const l=readPreferredLocale();setLang(l.startsWith("en-")?"en":l as Lang);},[]);
+  function selectLanguage(l:Lang){const old=readPreferredLocale();savePreferredLocale(l==="en"?(old.startsWith("en-")?old:"en-US"):l);setLang(l);}
   const [showEmailGate, setShowEmailGate] = useState(false);
   const [betaEmail, setBetaEmail] = useState("");
   const [betaLoading, setBetaLoading] = useState(false);
@@ -771,7 +774,7 @@ export default function Landing() {
               key={l}
               active={l === lang}
               label={langLabel[l]}
-              onClick={() => setLang(l)}
+              onClick={() => selectLanguage(l)}
             />
           ))}
         </div>

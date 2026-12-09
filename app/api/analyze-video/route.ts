@@ -1,7 +1,11 @@
+import sharp from "sharp";
 import { workerFetch } from "@/lib/workerFetch";
 import { enforceBetaQuota } from "@/lib/betaQuotaGuard";
+import { localeFromHeader, REPORT_LANGUAGES } from "@/lib/ugcReportLocale";
+import { cleanInstagramCapture } from "@/lib/ugcInstagramCapture";
 import { createClient as createSessionClient } from "@/lib/supabase/server";
 import { reviewCreativeAnalysis, safeFirstAnalysis } from "@/lib/adniaQualityReview";
+import { sanitizeVisualReport } from "@/lib/ugcVisualGuard";
 import {
   analyzeTranscript as analyzeMultimodal,
   visualEvidenceForAnalysis
@@ -263,6 +267,11 @@ type AnalysisContext = {
 };
 
 type VisualAnalysisPayload = {
+  recoveredTranscript?: string;
+  recoveredTranscriptSegments?: Array<{start:number;end:number;text:string}>;
+  recoveredAudioStatus?: string;
+  recoveredMediaUrl?: string;
+  recoveredPost?: {advertiserName?:string;adText?:string};
   visualAnalysisAvailable: boolean;
   visualAnalysisNote?: string;
   durationSeconds?: number;
@@ -354,6 +363,7 @@ async function analyzeVideoVisuallySafe(
   }
 }
 
+// UGC_IMAGE_NORMALIZATION_V190: conversion serveur des formats non acceptés.
 async function downloadImageAsDataUrl(imageUrl: string): Promise<string> {
   const response = await fetch(imageUrl, {
     method: "GET",
@@ -361,14 +371,15 @@ async function downloadImageAsDataUrl(imageUrl: string): Promise<string> {
       "User-Agent":
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/138 Safari/537.36",
       Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
-      Referer: "https://www.facebook.com/",
+      Referer: new URL(imageUrl).hostname.includes("tiktok") ? "https://www.tiktok.com/" : "https://www.facebook.com/",
     },
     cache: "no-store",
+    signal: AbortSignal.timeout(20000),
   });
 
   if (!response.ok) {
     throw new Error(
-      `Impossible de télécharger l’image Meta (${response.status})`
+      `Impossible de télécharger l’image (${response.status})`
     );
   }
 
@@ -377,24 +388,37 @@ async function downloadImageAsDataUrl(imageUrl: string): Promise<string> {
 
   if (!contentType.startsWith("image/")) {
     throw new Error(
-      `Le fichier Meta reçu n’est pas une image (${contentType})`
+      `Le fichier reçu n’est pas une image (${contentType})`
     );
   }
 
-  const arrayBuffer = await response.arrayBuffer();
-  const buffer = Buffer.from(arrayBuffer);
-
-  if (!buffer.length) {
-    throw new Error("L’image Meta téléchargée est vide");
-  }
-
   const maxBytes = 15 * 1024 * 1024;
-
-  if (buffer.length > maxBytes) {
-    throw new Error("L’image Meta dépasse la taille maximale autorisée");
+  if (Number(response.headers.get("content-length")) > maxBytes || !response.body) {
+    throw new Error("Image indisponible ou trop volumineuse.");
   }
-
-  return `data:${contentType};base64,${buffer.toString("base64")}`;
+  const reader = response.body.getReader();
+  const chunks: Buffer[] = [];
+  let length = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > maxBytes) throw new Error("Image trop volumineuse.");
+      chunks.push(Buffer.from(value));
+    }
+  } finally { await reader.cancel().catch(() => {}); }
+  const buffer = Buffer.concat(chunks);
+  if (!buffer.length) throw new Error("Image vide.");
+  // Vérifier le format réel plutôt que faire confiance au MIME du CDN.
+  const decoder = sharp(buffer, { limitInputPixels: 40000000 });
+  const info = await decoder.metadata();
+  if (info.pages && info.pages > 1) {
+    throw new Error("Image animée : importez la vidéo originale pour une analyse temporelle.");
+  }
+  const normalized = await decoder.rotate().resize({width: 2400, height: 2400, fit: "inside", withoutEnlargement: true}).png().toBuffer();
+  if (normalized.length > maxBytes) throw new Error("Image convertie trop volumineuse.");
+  return `data:image/png;base64,${normalized.toString("base64")}`;
 }
 
 async function analyzeImageAd(body: any, language: string) {
@@ -573,6 +597,7 @@ export async function POST(req: Request) {
     const sourcePlatform = detectedSource === "facebook" ? "meta" : detectedSource !== "other" ? detectedSource : declaredSource;
     body.sourcePlatform = sourcePlatform;
     body.platform = sourcePlatform;
+    if (sourcePlatform === "instagram") Object.assign(body, cleanInstagramCapture(body));
     // Ignore placeholders, never send UI ellipses as ad copy.
     if (typeof body.adText !== "string" || !/[\p{L}\p{N}]/u.test(body.adText)) body.adText = "";
     if (sourcePlatform === "youtube") {
@@ -580,7 +605,17 @@ export async function POST(req: Request) {
       const id = detectPlatform(source) === "youtube" ? extractYoutubeVideoId(source) : null;
       if (id && /^[A-Za-z0-9_-]{11}$/.test(id)) url = `https://www.youtube.com/watch?v=${id}`;
     }
-    const language = body?.language || body?.lang || "French";
+    const requestedLanguage = body?.language || body?.lang;
+    const language = typeof requestedLanguage === "string" && requestedLanguage.trim() ? requestedLanguage.trim().slice(0,40) : REPORT_LANGUAGES[localeFromHeader(req.headers.get("accept-language"))];
+    const instagramVideo = sourcePlatform === "instagram" && body?.creativeType !== "image";
+    if (instagramVideo) {
+      try {
+        const post = new URL(String(body.sourceUrl || url || ""));
+        if (post.protocol !== "https:" || !["instagram.com","www.instagram.com","m.instagram.com"].includes(post.hostname) || post.username || post.password || (post.port && post.port !== "443") || !/^\/(?:p|reel|tv)\/[A-Za-z0-9_-]{5,40}\/?$/.test(post.pathname)) throw new Error("post");
+        // Canonical publication wins over temporary CDN URLs and unrelated profile media.
+        url = `https://www.instagram.com${post.pathname}`;
+      } catch {return NextResponse.json({error:"Ouvrez la publication Instagram précise (Reel ou post), pas le profil, puis relancez l’analyse."},{status:422});}
+    }
 
     const isMetaAd = isMetaExtensionAd(body);
     const isMetaVideo = isMetaAd && body?.creativeType === "video";
@@ -627,7 +662,7 @@ export async function POST(req: Request) {
     let transcript = "";
 
     try {
-      transcript =
+      if (!instagramVideo) transcript =
         platform === "youtube"
           ? await transcribeYoutubeWithSupadata(url, transcriptSegments)
           : await transcribeVideoUrl(url, transcriptSegments);
@@ -657,7 +692,26 @@ export async function POST(req: Request) {
       language,
       analysisContext
     );
+    const {recoveredTranscript,recoveredTranscriptSegments,recoveredAudioStatus,recoveredMediaUrl,recoveredPost,...visualReport}=visualAnalysis;
+    let mediaPlaybackUrl="";
+    let verifiedPost: {advertiserName?:string;adText?:string} | undefined;
+    if (instagramVideo && visualAnalysis.visualAnalysisAvailable) {
+      transcript=typeof recoveredTranscript==="string"?recoveredTranscript:"";
+      transcriptSegments.length=0;
+      if (transcript && Array.isArray(recoveredTranscriptSegments)) {
+        for (const s of recoveredTranscriptSegments.slice(0,300)) if (Number.isFinite(s?.start)&&Number.isFinite(s?.end)&&s.start>=0&&s.end>=s.start&&typeof s.text==="string"&&s.text.trim()) transcriptSegments.push({start:s.start,end:s.end,text:s.text.trim()});
+      }
+      if (recoveredPost) {
+        const clean=cleanInstagramCapture({platform:"instagram",adText:recoveredPost.adText||"",advertiserName:recoveredPost.advertiserName||"",title:""});
+        if (clean.adText) {analysisContext.adText=clean.adText; body.adText=clean.adText;}
+        if (clean.advertiserName) {analysisContext.advertiserName=clean.advertiserName; body.advertiserName=clean.advertiserName;}
+        verifiedPost={advertiserName:analysisContext.advertiserName,adText:analysisContext.adText};
+      }
+      try {const u=new URL(recoveredMediaUrl||"");if(u.protocol==="https:"&&!u.username&&!u.password&&(!u.port||u.port==="443")&&["cdninstagram.com","fbcdn.net"].some(h=>u.hostname===h||u.hostname.endsWith("."+h)))mediaPlaybackUrl=u.href;}catch{}
+      console.info("[UGC Growth] Instagram même média",{audio:recoveredAudioStatus||"worker_update_required",readerCandidate:Boolean(mediaPlaybackUrl)});
+    }
     if (!transcript.trim() && !visualAnalysis.visualAnalysisAvailable) {
+      if (instagramVideo) return NextResponse.json({error:"Le média de cette publication Instagram n’a pas pu être vérifié. Importez le fichier original autorisé.",fallback:"upload"},{status:422});
       if (String(analysisContext.adText || "").trim() || String(analysisContext.callToAction || "").trim()) {
         return analyzeMetaMetadataOnly({ ...body, sourcePlatform: analysisContext.sourcePlatform || platform }, language,
           "Aucune parole ni image vidéo décodée. Analyse limitée aux métadonnées publicitaires capturées.");
@@ -702,7 +756,8 @@ export async function POST(req: Request) {
       platform: analysisContext.sourcePlatform || platform,
       language: normalizeOutputLanguage(language),
       ...analysis,
-      ...visualAnalysis,
+      ...sanitizeVisualReport(visualReport),
+      ...(instagramVideo ? {mediaPlaybackUrl, verifiedPost, audioRecoveryStatus:recoveredAudioStatus||"unavailable"} : {}),
       analysisMode: transcript ? "video_audio" : "video_visual",
       qualityReview,
       transcriptSegments,

@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const VERSION = "tiktok-v190-source-integrity";
+  const VERSION = "tiktok-v190-confirmed-media";
   const APP_URL = "http://localhost:3000";
   const BUTTON_CLASS = "ugc-growth-analyze-button";
   const WRAPPER_CLASS = "ugc-growth-button-wrapper";
@@ -65,6 +65,31 @@
     }
   }
 
+  // Un lien de publication individuel est une preuve de type, pas une miniature CDN.
+  function postType(raw) {
+    if (!raw) return "";
+    try {
+      const u = new URL(raw, window.location.href);
+      if (u.hostname !== "tiktok.com" && !u.hostname.endsWith(".tiktok.com")) return "";
+      const m = u.pathname.match(/^\/@[^/]+\/(video|photo)\/\d+\/?$/);
+      return m?.[1] || "";
+    } catch { return ""; }
+  }
+
+  function individualPost(container) {
+    const links = Array.from(container.querySelectorAll("a[href]"))
+      .map(a => a.href).filter(postType);
+    const unique = [...new Set(links.map(raw => { const u = new URL(raw); return u.origin + u.pathname.replace(/\/$/, ""); }))];
+    if (unique.length === 1) return unique[0];
+    if (unique.length > 1) return "";
+    return postType(window.location.href) ? window.location.href : "";
+  }
+
+  function imageLike(raw) {
+    try { return /\.(?:avif|png|jpe?g|gif|webp)(?:$|[?#])|photomode-zoomcover/i.test(new URL(raw, window.location.href).href); }
+    catch { return false; }
+  }
+
   function findCreativeMedia(container) {
     const candidates = [];
 
@@ -86,7 +111,7 @@
       ];
 
       for (const url of videoUrls) {
-        add(url, "video", area + 1000000);
+        if (!imageLike(url)) add(url, "video", area + 1000000);
       }
 
       add(video.poster || video.getAttribute("poster"), "image", area + 700000);
@@ -132,9 +157,15 @@
     const poster = Array.from(container.querySelectorAll("video"))
       .map(v => v.poster || v.getAttribute("poster") || "")
       .find(isUsableMediaUrl) || "";
-    if (video) return { url: video.url, type: "video", poster };
-    if (container.querySelector("video")) return { url: "", type: "video", poster };
-    return candidates[0] || { url: "", type: "unknown" };
+    const post = individualPost(container);
+    const kind = postType(post);
+    const image = candidates.find(c => c.type === "image");
+    if (kind === "photo" && container.querySelector("video")) return {url: "", type: "unknown", poster: image?.url || poster, sourceUrl: post};
+    if (video) return { url: video.url, type: "video", poster, sourceUrl: post };
+    if (container.querySelector("video") || kind === "video") return { url: "", type: "video", poster: poster || image?.url || "", sourceUrl: post };
+    if (kind === "photo" && image) return { url: image.url, type: "image", sourceUrl: post };
+    // Une carte sans fichier vidéo ni preuve de publication photo reste indéterminée.
+    return { url: "", type: "unknown", poster: image?.url || "", sourceUrl: post };
   }
 
   function findCreativeUrl(container) {
@@ -180,7 +211,7 @@
       sourcePlatform: "tiktok",
       platform: "tiktok",
       source: "extension",
-      sourceUrl: window.location.href,
+      sourceUrl: creative.sourceUrl || window.location.href,
       advertiserName: findAdvertiserName(container),
       adText: extractText(container),
       callToAction: findCallToAction(container),

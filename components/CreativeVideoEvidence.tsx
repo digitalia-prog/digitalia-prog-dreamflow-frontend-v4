@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
+import { TimedAdChart } from "@/components/AdMeasuredCharts";
 import VideoMeasuredChart, { evidenceClock, finite, type MeasuredSample } from "@/components/VideoMeasuredChart";
 import VideoIntelligenceTimeline, { type VisualMoment, type SpeechMoment } from "@/components/VideoIntelligenceTimeline";
 // UGC_SHARED_EVIDENCE_V190 — one player / measured graph / evidence timeline for every video source.
@@ -22,16 +23,17 @@ export function diagnosticSource(result:Evidence) {
   const visual=result.visualAnalysisAvailable===true && Boolean(result.visualTimeline?.some(s=>s.evidence==="observed" && s.observation?.trim()));
   return audio && visual ? "Audio + visuel" : audio ? "Transcription automatique seule" : visual ? "Captures visuelles seules" : "Métadonnées uniquement / sources insuffisantes";
 }
-export default function CreativeVideoEvidence({result,videoSrc,youtubeVideoId,onPlayerReady,seekRef}: {
-  result:Evidence;videoSrc?:string;youtubeVideoId?:string;onPlayerReady?:(ready:boolean)=>void;seekRef?:MutableRefObject<((n:number)=>void)|null>;
+export default function CreativeVideoEvidence({result,videoSrc,youtubeVideoId,onPlayerReady,seekRef,sourcePlatform="",videoName}: {
+  result:Evidence;sourcePlatform?:string;videoName?:string;videoSrc?:string;youtubeVideoId?:string;onPlayerReady?:(ready:boolean)=>void;seekRef?:MutableRefObject<((n:number)=>void)|null>;
 }) {
   const native=useRef<HTMLVideoElement>(null), mount=useRef<HTMLDivElement>(null), yt=useRef<any>(null);
   const readyCallback=useRef(onPlayerReady);
   useEffect(()=>{readyCallback.current=onPlayerReady;},[onPlayerReady]);
   const [ready,setReady]=useState(false),[second,setSecond]=useState(0),[length,setLength]=useState<number|undefined>(),[error,setError]=useState("");
+  const [inspection,setInspection]=useState(0);
 
   useEffect(()=>{
-    setReady(false);setSecond(0);setLength(undefined);setError("");
+    setReady(false);setSecond(0);setInspection(0);setLength(undefined);setError("");
     if(!youtubeVideoId || !mount.current)return;
     const host=mount.current, w=window as any;
     let active=true, started=false, loaded=false, failed=false;
@@ -63,17 +65,28 @@ export default function CreativeVideoEvidence({result,videoSrc,youtubeVideoId,on
   }
   useEffect(()=>{if(!seekRef)return;seekRef.current=synchronized?seek:null;return()=>{seekRef.current=null;};});
   const duration=finite(measuredDuration)&&measuredDuration>0?measuredDuration:length;
+  const position=synchronized?second:inspection;
+  const inspect=(t:number)=>{if(synchronized)seek(t);else setInspection(Math.max(0,Math.min(duration??t,t)));};
+  const measured=technical?.samples?.find(s=>s.second===Math.floor(position))?.changePercent;
   const scenes=result.visualAnalysisAvailable===true?(result.visualTimeline||[]).filter(s=>s.evidence==="observed"):[];
   return <section translate="no" className="notranslate space-y-4 rounded-2xl border border-violet-400/20 bg-black/20 p-4" aria-label="Lecteur et mesures de la vidéo">
     <h3 className="font-semibold text-white">Vidéo · lecteur, variation mesurée et preuves</h3>
-    {youtubeVideoId?<div ref={mount} className="aspect-video min-h-[200px] w-full overflow-hidden rounded-xl bg-black"/>:videoSrc?<video key={videoSrc} ref={native} src={videoSrc} controls playsInline preload="metadata" onTimeUpdate={e=>setSecond(e.currentTarget.currentTime)} onError={()=>{setReady(false);setError("Fichier non lisible depuis ce navigateur.");}} className="max-h-[460px] w-full rounded-xl bg-black"/>:<p className="text-xs text-white/55">Lecteur indisponible : la source n'a pas transmis de fichier vidéo lisible. Importez le MP4 original autorisé.</p>}
-    {(videoSrc||youtubeVideoId)&&<p className="text-xs text-white/65">{synchronized?`Lecteur prêt · position ${evidenceClock(second)}`:differentDuration?"Durée différente du média analysé : synchronisation désactivée.":"Lecteur non synchronisé"}{error?` · ${error}`:""}</p>}
+    <div className="space-y-2 rounded-xl border border-violet-400/25 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{synchronized?"Lecture synchronisée":"Inspection des données (sans synchronisation vidéo)"}</strong><span className="font-mono text-lg text-violet-200">{evidenceClock(position)}</span></div>
+      {finite(duration)&&duration>0&&<div className="flex items-center gap-2"><button type="button" className="rounded border border-white/20 px-2 py-1 text-xs" onClick={()=>inspect(Math.max(0,Math.floor(position)-1))}>−1 s</button><input aria-label="Seconde à examiner" type="range" min={0} max={Math.floor(duration)} step={1} value={Math.min(Math.floor(position),Math.floor(duration))} onChange={e=>inspect(Number(e.target.value))} className="min-w-0 flex-1 accent-violet-400"/><button type="button" className="rounded border border-white/20 px-2 py-1 text-xs" onClick={()=>inspect(Math.min(duration,Math.floor(position)+1))}>+1 s</button></div>}
+    </div>
+    <div className="grid min-w-0 gap-3 xl:grid-cols-2">
+      <TimedAdChart key={`${sourcePlatform}:${videoName||videoSrc||youtubeVideoId||"unknown"}`} sourcePlatform={sourcePlatform} videoName={videoName} duration={duration} currentSecond={position} onSeek={finite(duration)&&duration>0?inspect:undefined}/>
     <div className="rounded-xl border border-white/10 p-3">
       <h4 className="text-sm font-semibold text-white">Graphique vidéo · variation visuelle</h4>
-      <VideoMeasuredChart samples={technical?.samples} durationSeconds={duration} currentSecond={synchronized?second:undefined} onSeek={synchronized?seek:undefined}/>
+      <p className="text-sm tabular-nums text-violet-200">{evidenceClock(position)} · {finite(measured)?`${measured.toFixed(2)} %`:"N/D — aucune mesure à cette seconde"}</p>
+      <VideoMeasuredChart samples={technical?.samples} durationSeconds={duration} currentSecond={position} onSeek={finite(duration)&&duration>0?inspect:undefined}/>
       <p className="text-xs text-white/55">Durée {finite(duration)?`${duration.toFixed(1)} s`:"non disponible"} · couverture technique {finite(technical?.coverageSeconds)?`${technical!.coverageSeconds} s`:"non mesurée"}{technical?.videoWidth&&technical?.videoHeight?` · ${technical.videoWidth} × ${technical.videoHeight}`:""}{technical?.frameRate?` · ${technical.frameRate} i/s`:""}</p>
       {technical?.limitations?.map((t,i)=><p key={i} className="mt-1 text-xs text-white/50">{t}</p>)}
     </div>
+    </div>
+    {youtubeVideoId?<div ref={mount} className="aspect-video min-h-[200px] w-full overflow-hidden rounded-xl bg-black"/>:videoSrc?<video key={videoSrc} ref={native} src={videoSrc} controls playsInline preload="metadata" onTimeUpdate={e=>setSecond(e.currentTarget.currentTime)} onError={()=>{setReady(false);setError("Fichier non lisible depuis ce navigateur.");}} className="max-h-[460px] w-full rounded-xl bg-black"/>:<p className="text-xs text-white/55">Lecteur indisponible : la source n'a pas transmis de fichier vidéo lisible. Importez le MP4 original autorisé.</p>}
+    {(videoSrc||youtubeVideoId)&&<p className="text-xs text-white/65">{synchronized?`Lecteur prêt · position ${evidenceClock(second)}`:differentDuration?"Durée différente du média analysé : synchronisation désactivée.":"Lecteur non synchronisé"}{error?` · ${error}`:""}</p>}
     <VideoIntelligenceTimeline scenes={scenes} speech={result.transcriptSegments} transcript={result.transcript} currentSecond={synchronized?second:undefined} onSeek={synchronized?seek:undefined}/>
     {!scenes.length&&!result.transcript?.trim()&&!(result.transcriptSegments||[]).length&&<p className="text-xs text-white/55">Aucune observation audio ou visuelle vérifiable à placer sur la chronologie.</p>}
   </section>;

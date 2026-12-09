@@ -106,6 +106,8 @@ export type AnalysisResult = {
 };
 
 type Props = {
+  sourcePlatform?: string;
+  videoName?: string;
   capturedCta?: string;
   videoSrc?: string;
   youtubeVideoId?: string;
@@ -162,13 +164,15 @@ export default function AnalysisResults({
   videoSrc,
   youtubeVideoId,
   onPlayerReady,
+  sourcePlatform, videoName,
 }: Props) {
 
   return (
     <section className="mt-8 space-y-6">
-      <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          {result.analysisMode !== "image" && <CreativeVideoEvidence sourcePlatform={sourcePlatform} videoName={videoName} result={result} videoSrc={videoSrc} youtubeVideoId={youtubeVideoId} onPlayerReady={onPlayerReady}/>}
+      <div className="grid min-w-0 items-start gap-5 lg:grid-cols-1">
         <div className="min-w-0 space-y-4">
-          {result.analysisMode !== "image" && <CreativeVideoEvidence result={result} videoSrc={videoSrc} youtubeVideoId={youtubeVideoId} onPlayerReady={onPlayerReady}/>}
+
         </div>
         <aside className="min-w-0">
 <div className="rounded-3xl border border-purple-400/20 bg-[#151526] p-6 md:p-8">
@@ -363,7 +367,7 @@ export default function AnalysisResults({
               </p>
             </div>
             <div className="rounded-2xl border border-white/10 bg-black/15 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wider text-white/40">CTA vérifié</p>
+              <p className="text-xs font-semibold uppercase tracking-wider text-white/40">Invitation ou CTA repéré dans le contenu</p>
               <p className="mt-2 text-sm leading-6 text-white/70">
                 {result.ctaAnalysis?.status || "unknown"}
                 {result.ctaAnalysis?.text ? ` · ${result.ctaAnalysis.text}` : ""}

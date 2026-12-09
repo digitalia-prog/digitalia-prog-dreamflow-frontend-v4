@@ -50,6 +50,6 @@ export default function VideoMeasuredChart({samples=[], durationSeconds, current
   return <div className="space-y-2">
     <p className="text-xs text-white/65">Variation de pixels à 1 Hz (%) — mesure technique, ni attention, ni rétention.</p>
     <AxisPlot points={points} duration={durationSeconds} max={100} unit="%" currentSecond={currentSecond} onSeek={onSeek} empty="Aucune variation visuelle mesurée pour cette source."/>
-    <p className="text-xs text-white/50">{points.length} mesures valides. {onSeek?"Cliquer sur un repère pour naviguer dans la vidéo.":"Navigation indisponible tant que le lecteur ne répond pas."}</p>
+    <p className="text-xs text-white/50">{points.length} mesures valides. {onSeek?"Cliquer sur un repère pour examiner cet instant.":"Navigation indisponible sans axe temporel."}</p>
   </div>;
 }

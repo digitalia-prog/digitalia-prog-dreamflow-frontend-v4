@@ -1,7 +1,10 @@
 "use client";
 
+import { readPreferredLocale, REPORT_LANGUAGES, savePreferredLocale, type ReportLocale } from "@/lib/ugcReportLocale";
+
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { cleanInstagramCapture } from "@/lib/ugcInstagramCapture";
 import AnalysisResults, { type AnalysisResult } from "./AnalysisResults";
 import SaveCreative from "@/components/SaveCreative";
 import PrintCreativeReport from "@/components/PrintCreativeReport";
@@ -122,7 +125,7 @@ export default function ImportAdPage() {
   const ad = useMemo(() => {
     const decoded = decodePayload(payload);
     if (decoded) {
-      return decoded;
+      return cleanInstagramCapture(decoded);
     }
 
     const sharedUrl = shareUrl?.trim();
@@ -155,6 +158,10 @@ setMounted(true);
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
   const [forceVideo, setForceVideo] = useState(false);
   const [extensionPlayerReady, setExtensionPlayerReady] = useState(false);
+  const [reportLocale,setReportLocale]=useState<ReportLocale>("en-US");
+  useEffect(()=>{setReportLocale(readPreferredLocale());},[]);
+  const [recoveredPlaybackUrl,setRecoveredPlaybackUrl]=useState("");
+  const [verifiedPost,setVerifiedPost]=useState<{advertiserName?:string;adText?:string}|null>(null);
 
 
   const rawPlatform =
@@ -207,7 +214,9 @@ setMounted(true);
               ? platform.charAt(0).toUpperCase() + platform.slice(1)
               : "publicitaire";
   const analysisUrl = /^https?:\/\//i.test(creativeUrl) && !(ad?.creativeType === "video" && isImageUrl(creativeUrl)) ? creativeUrl : sourceUrl;
-  const descriptionEvidence = extractDescriptionEvidence(ad?.adText);
+  const resolvedAuthor=verifiedPost?.advertiserName || ad?.advertiserName || "";
+  const resolvedCaption=verifiedPost?.adText || ad?.adText || "";
+  const descriptionEvidence = extractDescriptionEvidence(resolvedCaption);
 
   const isVideoCreative = ad?.creativeType === "video" || platform === "youtube" || (platform === "meta" && forceVideo);
   const videoPoster = posterUrl || (isVideoCreative && isImageUrl(creativeUrl) ? creativeUrl : "");
@@ -220,6 +229,15 @@ setMounted(true);
       setMessage(
         "Impossible de lire les données envoyées par l’extension."
       );
+      return;
+    }
+
+    if (platform === "tiktok" && ad.source === "extension" && (
+      ad.creativeType === "unknown" ||
+      (ad.creativeType === "video" && !creativeUrl && !/^https:\/\/(?:[a-z0-9-]+\.)?tiktok\.com\/@[^/]+\/video\/\d+\/?(?:[?#]|$)/i.test(sourceUrl))
+    )) {
+      setStatus("error");
+      setMessage("TikTok : média non confirmé. Ouvrez la publication individuelle ou lancez la vidéo avant de réessayer depuis l’extension. Si le fichier reste inaccessible, importez le MP4 original autorisé.");
       return;
     }
 
@@ -242,6 +260,8 @@ setMounted(true);
     setStatus("analyzing");
     setMessage("UGC Growth prépare et analyse la publicité…");
     setAnalysisResult(null);
+    setRecoveredPlaybackUrl("");
+    setVerifiedPost(null);
 
     try {
       const response = await fetch("/api/analyze-video", {
@@ -254,6 +274,7 @@ setMounted(true);
           sourceUrl,
           sourcePlatform: platform,
           platform,
+          language: REPORT_LANGUAGES[readPreferredLocale()],
           advertiserName: ad.advertiserName || "",
           libraryId: ad.libraryId || "",
           adText: ad.adText || "",
@@ -285,7 +306,10 @@ setMounted(true);
         );
       }
 
-      setAnalysisResult(result);
+      const {mediaPlaybackUrl,verifiedPost:postMetadata,...report}=result || {};
+      setRecoveredPlaybackUrl(typeof mediaPlaybackUrl==="string"?mediaPlaybackUrl:"");
+      if (postMetadata && typeof postMetadata==="object") setVerifiedPost(postMetadata);
+      setAnalysisResult(report);
       setStatus("success");
       setMessage(result?.analysisMode === "metadata_only"
         ? "Analyse partielle : seules les informations publicitaires ont été analysées. La vidéo n'a pas été décodée."
@@ -376,6 +400,13 @@ if (!ad) {
           Données transmises depuis l’extension. Les images et statistiques ne sont
           disponibles que si la source les autorise.
         </p>
+        <label className="mt-4 flex flex-wrap items-center gap-2 text-sm text-white/75">
+          Report language / Langue du rapport
+          <select aria-label="Report language" value={reportLocale} onChange={e=>{const l=e.target.value as ReportLocale;savePreferredLocale(l);setReportLocale(l);}} className="rounded-lg border border-white/15 bg-neutral-900 p-2 text-white">
+            <option value="fr">Français</option><option value="en-US">English (US)</option><option value="en-GB">English (UK)</option><option value="es">Español</option><option value="ar">العربية</option><option value="zh">中文</option>
+          </select>
+        </label>
+        <p className="mt-1 text-xs text-white/55">Appliquée à la prochaine analyse / Applied to the next analysis.</p>
       </header>
 
       <section className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
@@ -396,7 +427,7 @@ if (!ad) {
                 Annonceur
               </p>
               <p className="mt-1 text-sm text-white">
-                {ad.advertiserName || "Non transmis par l’extension"}
+                {resolvedAuthor || "Non confirmé"}
               </p>
             </div>
 
@@ -467,7 +498,7 @@ if (!ad) {
 
             <div className="mt-2 max-h-80 overflow-y-auto rounded-2xl border border-white/10 bg-black/15 p-4">
               <p className="whitespace-pre-wrap text-sm leading-6 text-white/70">
-                {ad.adText || "Aucun texte détecté"}
+                {resolvedCaption || "Description de la publication non confirmée"}
               </p>
             </div>
           </div>
@@ -647,7 +678,7 @@ if (!ad) {
           ) : null}
         </aside>
       </section>
-      {analysisResult && <SaveCreative creative={{kind:"analysis",result:analysisResult,platform,advertiserName:ad.advertiserName || "",sourceUrl,creativeUrl,creativeType:isVideoCreative ? "video" : (ad.creativeType || "unknown"),adText:ad.adText || "",capturedAt:ad.capturedAt || ""}} />}
+      {analysisResult && <SaveCreative creative={{kind:"analysis",result:analysisResult,platform,advertiserName:resolvedAuthor,sourceUrl,creativeUrl:platform==="instagram"?"":creativeUrl,creativeType:isVideoCreative ? "video" : (ad.creativeType || "unknown"),adText:resolvedCaption,capturedAt:ad.capturedAt || ""}} />}
       {analysisResult && analysisResult.analysisMode !== "image" ? (
         <VideoIntelligenceCoverage
           result={analysisResult}
@@ -656,15 +687,7 @@ if (!ad) {
           platform={platform}
         />
       ) : null}
-      {analysisResult && analysisResult.analysisMode !== "image" ? (
-        <AdPerformanceForVideo
-          sourcePlatform={platform}
-          key={`${platform}-ad-data:${ad.libraryId || creativeUrl || sourceUrl || "unknown"}`}
-          videoName={`${ad.advertiserName || `Contenu ${platformLabel}`}${ad.libraryId ? ` · ID ${platformLabel} ${ad.libraryId}` : ""}`}
-          analysis={analysisResult}
-        />
-      ) : null}
-      {analysisResult && <PrintCreativeReport result={analysisResult} name={ad.advertiserName || platformLabel} />}
+      {analysisResult && <PrintCreativeReport result={analysisResult} name={resolvedAuthor || platformLabel} />}
       {analysisResult && isVideoCreative && !extensionPlayerReady && (
         <div className="rounded-2xl border border-white/10 p-4 text-sm text-white/70">
           Si la source ne permet pas la lecture directe, utilisez le fichier vidéo original dont vous disposez légalement. Une nouvelle analyse de ce fichier évite de synchroniser un autre contenu avec les preuves existantes.
@@ -673,12 +696,23 @@ if (!ad) {
       )}
       {analysisResult ? (
         <AnalysisResults
+          sourcePlatform={platform}
+          videoName={sourceUrl || creativeUrl || ad.advertiserName}
           youtubeVideoId={youtubeVideoId}
           capturedCta={ad.callToAction}
           onPlayerReady={setExtensionPlayerReady}
-          videoSrc={isVideoCreative && /^https?:/i.test(creativeUrl) && !isImageUrl(creativeUrl) ? creativeUrl : undefined}
+          videoSrc={platform === "instagram" ? recoveredPlaybackUrl || undefined : isVideoCreative && /^https?:/i.test(creativeUrl) && !isImageUrl(creativeUrl) ? creativeUrl : undefined}
           result={analysisResult}
           fallbackCreativeType={ad.creativeType}
+        />
+      ) : null}
+
+      {analysisResult && analysisResult.analysisMode !== "image" ? (
+        <AdPerformanceForVideo
+          sourcePlatform={platform}
+          key={`${platform}-ad-data:${ad.libraryId || creativeUrl || sourceUrl || "unknown"}`}
+          videoName={`${resolvedAuthor || `Contenu ${platformLabel}`}${ad.libraryId ? ` · ID ${platformLabel} ${ad.libraryId}` : ""}`}
+          analysis={analysisResult}
         />
       ) : null}
 

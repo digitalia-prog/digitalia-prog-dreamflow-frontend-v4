@@ -1,9 +1,12 @@
 "use client";
+
+import { readPreferredLocale, UPLOAD_LANGUAGE_LABELS, localeFromUploadLabel, savePreferredLocale, REPORT_LANGUAGES } from "@/lib/ugcReportLocale";
 import SaveCreative from "@/components/SaveCreative";
 import PrintCreativeReport from "@/components/PrintCreativeReport";
 import VideoIntelligenceCoverage from "@/components/VideoIntelligenceCoverage";
 import VideoIntelligenceTimeline from "@/components/VideoIntelligenceTimeline";
 import AdPerformanceForVideo from "@/components/AdPerformanceForVideo";
+import { sanitizeVisualReport } from "@/lib/ugcVisualGuard";
 import CreativeVideoEvidence, { diagnosticSource, youtubeIdFromUrl, directVideoUrl } from "@/components/CreativeVideoEvidence";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -183,6 +186,9 @@ export default function AnalyzeUploadPage() {
     return ({meta:"Facebook Ads",tiktok:"TikTok",instagram:"Instagram Reels",youtube:"YouTube"} as Record<string,string>)[p] || "Non renseignée";
   });
   const [language, setLanguage] = useState("Français");
+  useEffect(()=>{setLanguage(UPLOAD_LANGUAGE_LABELS[readPreferredLocale()]);},[]);
+  function selectReportLanguage(value:string){setLanguage(value);const locale=localeFromUploadLabel(value);if(locale)savePreferredLocale(locale);}
+  const reportLanguage=REPORT_LANGUAGES[localeFromUploadLabel(language)||"en-US"];
   const [offer, setOffer] = useState("");
   const [audience, setAudience] = useState("");
   const [extraNotes, setExtraNotes] = useState("");
@@ -361,14 +367,14 @@ export default function AnalyzeUploadPage() {
           const visualForm = new FormData();
           visualForm.append("file", file);
           visualForm.append("transcript", transcript);
-          visualForm.append("language", language);
+          visualForm.append("language", reportLanguage);
           visualForm.append("context", JSON.stringify({ sourcePlatform: platform, product: offer, audience, notes: extraNotes }));
           const visualResponse = await fetch(`${VIDEO_WORKER_URL}/visual-analyze-upload`, {
             headers: { "X-UGC-Upload-Ticket": tickets.visual },
             method: "POST", body: visualForm,
           });
           const visualData = await parseApiResponse(visualResponse);
-          if (visualResponse.ok && visualData?.visualAnalysisAvailable) visual = visualData;
+          if (visualResponse.ok && visualData?.visualAnalysisAvailable) visual = sanitizeVisualReport(visualData);
           else visual = {visualAnalysisAvailable:false,visualAnalysisNote: "Analyse visuelle indisponible. Résultat textuel conservé si disponible."};
         } catch {
           visual = {visualAnalysisAvailable:false,visualAnalysisNote: "Analyse visuelle indisponible. Résultat textuel conservé si disponible."};
@@ -388,7 +394,7 @@ export default function AnalyzeUploadPage() {
           transcript,
           transcriptSegments,
           platform,
-          language,
+          language: reportLanguage,
           offer,
           audience,
           extraNotes,
@@ -509,7 +515,7 @@ export default function AnalyzeUploadPage() {
 
                     <div>
                       <label className="mb-2 block text-sm font-semibold text-white/80">Langue</label>
-                      <select className={inputCls} value={language} onChange={(e) => setLanguage(e.target.value)}>
+                      <select className={inputCls} value={language} onChange={(e) => selectReportLanguage(e.target.value)}>
                         <option>Français</option>
                         <option>Anglais UK</option>
                         <option>Anglais US</option>
@@ -590,8 +596,9 @@ export default function AnalyzeUploadPage() {
               hasLocalPlayer={mode !== "audio_file" && evidencePlayerReady}
               platform={platform}
             />
+
+            {mode !== "audio_file" ? <CreativeVideoEvidence sourcePlatform={result.platform || ""} videoName={mode === "video_file" ? file?.name : url} key={mode === "video_file" ? previewUrl : url} result={result} videoSrc={mode === "video_file" ? previewUrl : directVideoUrl(url)} youtubeVideoId={mode === "video_url" ? youtubeIdFromUrl(url) : undefined} onPlayerReady={setEvidencePlayerReady} seekRef={evidenceSeek}/> : <VideoIntelligenceTimeline speech={result.transcriptSegments} transcript={result.transcript}/>}
             {mode !== "audio_file" && <AdPerformanceForVideo sourcePlatform={result.platform || "Non renseignée"} key={`${result.platform || "unknown"}:${mode === "video_file" ? previewUrl || file?.name || "video" : url || "url"}`} videoName={mode === "video_file" ? file?.name || "Vidéo importée" : url || "Vidéo analysée"} analysis={result} />}
-            {mode !== "audio_file" ? <CreativeVideoEvidence key={mode === "video_file" ? previewUrl : url} result={result} videoSrc={mode === "video_file" ? previewUrl : directVideoUrl(url)} youtubeVideoId={mode === "video_url" ? youtubeIdFromUrl(url) : undefined} onPlayerReady={setEvidencePlayerReady} seekRef={evidenceSeek}/> : <VideoIntelligenceTimeline speech={result.transcriptSegments} transcript={result.transcript}/>}
             {result.qualityReview && (
               <Block title="Contrôle qualité · seconde lecture">
                 <div className="space-y-3 text-sm text-white/75">

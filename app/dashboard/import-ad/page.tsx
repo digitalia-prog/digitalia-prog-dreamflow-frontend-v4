@@ -123,6 +123,9 @@ export default function ImportAdPage() {
   const shareUrl = searchParams.get("shareUrl");
   const platformFromUrl = searchParams.get("platform");
   const sourceFromUrl = searchParams.get("source");
+  const directCaptureParam = searchParams.get("directCapture") || "";
+  const directCaptureToken = /^[a-f0-9-]{36}$/i.test(directCaptureParam) ? directCaptureParam : "";
+  const directCaptureStarted = useRef(false);
 
   const ad = useMemo(() => {
     const decoded = decodePayload(payload);
@@ -247,10 +250,11 @@ setMounted(true);
     setMessage(media ? "Fichier prêt. Vérifiez le lecteur, puis lancez l’analyse." : "Préparez un fichier vidéo autorisé.");
   }
 
-  async function analyzeLocalInstagram() {
-    if (!ad || !localMedia) { setMessage("Préparez la capture ou choisissez le fichier original autorisé."); return; }
-    if (status === "analyzing") return;
-    const {file, capture} = localMedia;
+  async function analyzeLocalInstagram(mediaOverride?: {file: File; capture: boolean}) {
+    const media = mediaOverride || localMedia;
+    if (!ad || !media) { setMessage("Préparez la capture ou choisissez le fichier original autorisé."); return; }
+    if (status === "analyzing" && !mediaOverride) return;
+    const {file, capture} = media;
     if (!file.size || file.size > 90 * 1024 * 1024 || !/\.(mp4|webm|mov|m4v|mpeg)$/i.test(file.name)) {
       setStatus("error"); setMessage("Vidéo invalide : MP4, WebM, MOV, M4V ou MPEG, maximum 90 Mo."); return;
     }
@@ -295,6 +299,37 @@ setMounted(true);
       setStatus("success"); setMessage(audioFailed ? "Analyse visuelle reçue ; transcription indisponible." : "Analyse du fichier local reçue. Le lecteur et les preuves utilisent ce même fichier.");
     } catch (error) {
       setStatus("error"); setMessage(error instanceof Error ? error.message : "Analyse du fichier local impossible.");
+    }
+  }
+
+  // UGC_DIRECT_CAPTURE_V2 — only the localhost receiver hands over a file.
+  async function acceptDirectCapture(file: File) {
+    if (!localInstagram || !directCaptureToken || directCaptureStarted.current || status === "analyzing") return;
+    directCaptureStarted.current = true;
+    selectLocalMedia(null);
+    setStatus("analyzing");
+    setMessage("Capture directe reçue. Vérification locale de la durée et du signal audio…");
+    try {
+      if (!file.size || file.size > 90 * 1024 * 1024 || file.type !== "video/webm") throw new Error("Capture directe invalide.");
+      const response = await fetch("/api/local-capture-normalize", {
+        method:"POST", headers:{"Content-Type":"video/webm"}, body:file, signal:AbortSignal.timeout(120000),
+      });
+      if (!response.ok) {
+        const detail = await response.json().catch(() => null);
+        throw new Error(detail?.error || `Normalisation HTTP ${response.status}`);
+      }
+      const duration = Number(response.headers.get("X-UGC-Duration"));
+      const peakHeader = response.headers.get("X-UGC-Audio-Peak");
+      const peak = Number(peakHeader);
+      const blob = await response.blob();
+      if (!Number.isFinite(duration) || duration <= 0 || peakHeader === null || !Number.isFinite(peak) || peak <= -70 || !blob.size || blob.size > 90 * 1024 * 1024) throw new Error("Signal audio ou durée non validés. Aucun envoi au moteur.");
+      const prepared = new File([blob], file.name.replace(/\.webm$/, "-normalisee.webm"), {type:"video/webm"});
+      const media = {file:prepared,capture:true};
+      selectLocalMedia(media);
+      await analyzeLocalInstagram(media);
+    } catch (error) {
+      setStatus("error");
+      setMessage(error instanceof Error ? error.message : "Préparation directe impossible.");
     }
   }
 
@@ -657,6 +692,7 @@ if (!ad) {
             ) : null}
 
              {localInstagram && <div className="mt-4 space-y-3">
+               {directCaptureToken && <><p className="text-xs text-violet-200">Capture directe autorisée : transfert, contrôle audio puis analyse automatique.</p><input hidden type="file" accept="video/webm" id="ugc-direct-capture-input-v2" data-capture-token={directCaptureToken} onChange={e => {const file=e.target.files?.[0]; e.target.value=""; if(file) void acceptDirectCapture(file);}} /></>}
                <LocalAuthorizedTabCapture disabled={status === "analyzing"} onStart={() => selectLocalMedia(null)} onFile={(file) => selectLocalMedia({file,capture:true})}/>
                <label className="block text-sm text-white/75">Ou sélectionner le fichier vidéo original autorisé
                  <input type="file" accept="video/mp4,video/webm,video/quicktime,video/mpeg,.m4v" disabled={status === "analyzing"} className="mt-2 block w-full text-xs" onChange={e => {const file=e.target.files?.[0]; if(file) selectLocalMedia({file,capture:false}); e.target.value="";}}/>

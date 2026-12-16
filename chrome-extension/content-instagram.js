@@ -198,7 +198,7 @@
     const button = document.createElement("button");
     button.id = BUTTON_ID;
     button.type = "button";
-    button.textContent = "✦ Analyser avec UGC Growth";
+    button.textContent = "✦ UGC Growth · Import manuel";
     button.style.border = "1px solid rgba(168,85,247,.45)";
     button.style.borderRadius = "14px";
     button.style.padding = "12px 16px";
@@ -220,6 +220,62 @@
 
     console.log(`[UGC Growth ${VERSION}] Bouton Instagram chargé.`);
   }
+
+  // UGC_DIRECT_CAPTURE_V2 — playback control only after toolbar authorization.
+  let directRun = null;
+  function directSource() {
+    return location.origin + location.pathname.replace(/\/$/, "");
+  }
+  function directVideo() {
+    const candidates = [...document.querySelectorAll("video")].filter(v => {
+      const r = v.getBoundingClientRect(), style = getComputedStyle(v);
+      return r.width >= 80 && r.height >= 80 && r.left >= -2 && r.top >= -2 && r.right <= innerWidth+2 && r.bottom <= innerHeight+2 && style.visibility !== "hidden" && style.display !== "none" && v.readyState >= 2 && v.videoWidth > 0;
+    });
+    return candidates.length === 1 ? candidates[0] : null;
+  }
+  function directRelease() {
+    const run=directRun; directRun=null; if (!run) return;
+    clearInterval(run.timer);run.video.removeEventListener("ended",run.ended);
+    run.video.loop=run.loop;
+    const wrapper=document.getElementById(WRAPPER_ID); if(wrapper)wrapper.style.visibility="";
+  }
+  function directReport(type, error) {
+    const run=directRun;if(!run||run.reported)return;run.reported=true;
+    clearInterval(run.timer);run.video.removeEventListener("ended",run.ended);
+    chrome.runtime.sendMessage({target:"ugc-background-v2",type,token:run.token,error}).catch(()=>directRelease());
+  }
+  chrome.runtime.onMessage.addListener((m,sender,reply)=>{
+    if(sender.id!==chrome.runtime.id||sender.tab)return;
+    if(m?.type==="UGC_DIRECT_INSPECT_V2") {
+      const video=directVideo();
+      if(!isSupportedPage()||!video||!Number.isFinite(video.duration)||video.duration<1||video.duration>170) {reply({ok:false,error:"Ouvrez une seule vidéo Instagram entièrement visible, de 1 à 170 secondes."});return;}
+      if(video.muted||video.volume===0){reply({ok:false,error:"Activez le son de cette vidéo avant de cliquer sur l’extension."});return;}
+      reply({ok:true,data:extractData()});return;
+    }
+    if(m?.type==="UGC_DIRECT_RELEASE_V2"){if(directRun?.token===m.token)directRelease();reply({ok:true});return;}
+    if(m?.type!=="UGC_DIRECT_PLAY_V2")return;
+    (async()=>{
+      const video=directVideo();if(directRun||!video||directSource()!==m.url||video.muted||video.volume===0||!Number.isFinite(video.duration)||video.duration<1||video.duration>170)throw Error("Vidéo changée ou son coupé.");
+      const run={video,token:m.token,url:m.url,loop:video.loop,reported:false,last:0,started:Date.now(),progress:Date.now(),timer:null,ended:()=>directReport("ended")};directRun=run;
+      try{
+        video.loop=false;const wrapper=document.getElementById(WRAPPER_ID);if(wrapper)wrapper.style.visibility="hidden";
+        video.currentTime=0;
+        await video.play();
+        if(directRun!==run)throw Error("Capture interrompue.");
+        video.addEventListener("ended",run.ended,{once:true});
+        run.timer=setInterval(()=>{
+          if(directRun!==run)return;
+          if(directSource()!==run.url||directVideo()!==video||video.muted||video.volume===0){directReport("abort","Publication, cadrage ou son modifié pendant la capture.");return;}
+          const now=video.currentTime;
+          if(video.ended||(run.last>video.duration-0.8&&run.last>now+0.5)){directReport("ended");return;}
+          if(now>run.last+0.02){run.progress=Date.now();}
+          if(Date.now()-run.progress>10000){directReport("abort","Lecture interrompue ou bloquée.");return;}
+          run.last=now;
+        },200);
+        return {ok:true};
+      }catch(e){directRelease();throw e;}
+    })().then(reply,e=>reply({ok:false,error:String(e.message||e)}));return true;
+  });
 
   let lastUrl = window.location.href;
 

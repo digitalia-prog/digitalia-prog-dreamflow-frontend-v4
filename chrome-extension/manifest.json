@@ -1,11 +1,13 @@
 {
   "manifest_version": 3,
   "name": "UGC Growth",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Analysez une publicité avec UGC Growth depuis les bibliothèques publicitaires.",
   "permissions": [
     "activeTab",
-    "storage"
+    "storage",
+    "tabCapture",
+    "offscreen"
   ],
   "host_permissions": [
     "https://www.facebook.com/ads/library/*",
@@ -67,9 +69,22 @@
         "content.css"
       ],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://localhost:3000/dashboard/import-ad*"
+      ],
+      "js": [
+        "capture-receiver.js"
+      ],
+      "run_at": "document_idle"
     }
   ],
   "action": {
-    "default_title": "UGC Growth"
+    "default_title": "UGC Growth : analyser une vidéo Instagram autorisée (capture puis envoi IA). Cliquer à nouveau pour annuler la capture."
+  },
+  "minimum_chrome_version": "116",
+  "background": {
+    "service_worker": "capture-background.js"
   }
 }

@@ -8,9 +8,10 @@ const MAX_MS = 180000;
 
 export default function LocalAuthorizedTabCapture({ disabled, onStart, onFile }: Props) {
   const [local, setLocal] = useState(false);
-  const [phase, setPhase] = useState<"idle" | "choosing" | "recording">("idle");
+  const [phase, setPhase] = useState<"idle" | "choosing" | "recording" | "normalizing">("idle");
   const [message, setMessage] = useState("");
   const [consent, setConsent] = useState(false);
+  const [downloadFile, setDownloadFile] = useState<File | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -39,6 +40,7 @@ export default function LocalAuthorizedTabCapture({ disabled, onStart, onFile }:
     if (disabled || !consent || phase !== "idle") return;
     setPhase("choosing");
     setMessage("");
+    setDownloadFile(null);
     discard.current = false;
     try {
       if (!navigator.mediaDevices?.getDisplayMedia || typeof MediaRecorder === "undefined") throw new Error("Capture indisponible sur ce navigateur.");
@@ -61,14 +63,36 @@ export default function LocalAuthorizedTabCapture({ disabled, onStart, onFile }:
         chunks.push(event.data);
       };
       recorder.onerror = () => { problem = "Erreur pendant l’enregistrement."; stop(true); };
-      recorder.onstop = () => {
+      recorder.onstop = async () => {
         release(); recorderRef.current = null;
         if (!live.current) return;
-        setPhase("idle");
-        if (discard.current || !size) { setMessage(problem || "Capture annulée ou vide."); return; }
+        if (discard.current || !size) { setPhase("idle"); setMessage(problem || "Capture annulée ou vide."); return; }
         const recorded = new File(chunks, `instagram-capture-onglet-${Date.now()}.webm`, { type: "video/webm" });
-        onFile(recorded);
-        setMessage("Capture prête. Vérifiez le fichier avant de lancer l’analyse. Aucun envoi automatique.");
+        setDownloadFile(recorded);
+        setPhase("normalizing");
+        setMessage("Préparation locale du WebM : durée et synchronisation. Aucun envoi au moteur IA.");
+        try {
+          const response = await fetch("/api/local-capture-normalize", {
+            method: "POST", headers: { "Content-Type": "video/webm" }, body: recorded,
+            signal: AbortSignal.timeout(90000),
+          });
+          if (!response.ok) {
+            const data = await response.json().catch(() => null);
+            throw new Error(data?.error || `Normalisation HTTP ${response.status}`);
+          }
+          const duration = Number(response.headers.get("X-UGC-Duration"));
+          const normalized = await response.blob();
+          if (!Number.isFinite(duration) || duration <= 0 || !normalized.size || normalized.size > MAX_BYTES) throw new Error("Durée ou fichier normalisé invalide.");
+          if (!live.current || discard.current) return;
+          const prepared = new File([normalized], recorded.name.replace(/\.webm$/, "-normalisee.webm"), { type: "video/webm" });
+          setDownloadFile(prepared);
+          onFile(prepared);
+          setMessage(`Capture normalisée : ${duration.toFixed(2)} s. Vérifiez le lecteur avant de lancer l’analyse. Aucun envoi automatique.`);
+        } catch (error) {
+          if (live.current && !discard.current) setMessage(`${error instanceof Error ? error.message : "Normalisation impossible."} La capture brute reste téléchargeable ; analyse non préparée.`);
+        } finally {
+          if (live.current) setPhase("idle");
+        }
       };
       stream.getVideoTracks()[0].addEventListener("ended", () => stop(), { once: true });
       stream.getAudioTracks().forEach((track) => track.addEventListener("ended", () => { problem = "Piste audio interrompue ; capture annulée."; stop(true); }, { once: true }));
@@ -89,8 +113,20 @@ export default function LocalAuthorizedTabCapture({ disabled, onStart, onFile }:
       <p className="mt-2 text-xs leading-5">Enregistre uniquement le contenu que vous avez le droit d’utiliser. Ouvrez la vidéo seule dans un onglet Chrome, sans notifications ni autres sons. La capture n’est pas le fichier original et peut inclure l’interface. Maximum 3 minutes.</p>
       <label className="mt-3 flex items-start gap-2 text-xs"><input type="checkbox" checked={consent} disabled={phase !== "idle"} onChange={(e) => setConsent(e.target.checked)} /> Je suis autorisé à enregistrer et analyser ce contenu.</label>
       <div className="mt-3 flex flex-wrap gap-2">
-        {phase === "recording" ? <><button type="button" className="rounded-lg bg-violet-600 px-4 py-2 font-semibold text-white" onClick={() => stop()}>Arrêter et préparer le fichier</button><button type="button" className="rounded-lg border border-white/20 px-4 py-2" onClick={() => stop(true)}>Annuler</button></> : <button type="button" disabled={disabled || !consent || phase !== "idle"} onClick={start} className="rounded-lg bg-violet-600 px-4 py-2 font-semibold text-white disabled:opacity-40">{phase === "choosing" ? "Sélection de l’onglet…" : "Enregistrer un onglet avec le son"}</button>}
+        {phase === "recording" ? <><button type="button" className="rounded-lg bg-violet-600 px-4 py-2 font-semibold text-white" onClick={() => stop()}>Arrêter et préparer le fichier</button><button type="button" className="rounded-lg border border-white/20 px-4 py-2" onClick={() => stop(true)}>Annuler</button></> : <button type="button" disabled={disabled || !consent || phase !== "idle"} onClick={start} className="rounded-lg bg-violet-600 px-4 py-2 font-semibold text-white disabled:opacity-40">{phase === "normalizing" ? "Normalisation locale…" : phase === "choosing" ? "Sélection de l’onglet…" : "Enregistrer un onglet avec le son"}</button>}
       </div>
+      {downloadFile && phase === "idle" && (
+        <button type="button" className="mt-3 rounded-lg border border-violet-400/40 px-4 py-2 font-semibold text-violet-200" onClick={() => {
+          const url = URL.createObjectURL(downloadFile);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = downloadFile.name;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+        }}>Télécharger la capture WebM</button>
+      )}
       {message && <p role="status" className="mt-3 text-xs leading-5">{message}</p>}
     </div>
   );

@@ -611,9 +611,9 @@ export async function POST(req: Request) {
     if (instagramVideo) {
       try {
         const post = new URL(String(body.sourceUrl || url || ""));
-        if (post.protocol !== "https:" || !["instagram.com","www.instagram.com","m.instagram.com"].includes(post.hostname) || post.username || post.password || (post.port && post.port !== "443") || !/^\/(?:p|reel|tv)\/[A-Za-z0-9_-]{5,40}\/?$/.test(post.pathname)) throw new Error("post");
+        if (post.protocol !== "https:" || !["instagram.com","www.instagram.com","m.instagram.com"].includes(post.hostname) || post.username || post.password || (post.port && post.port !== "443") || !/^\/(?:p|reels?|tv)\/[A-Za-z0-9_-]{5,40}\/?$/.test(post.pathname)) throw new Error("post");
         // Canonical publication wins over temporary CDN URLs and unrelated profile media.
-        url = `https://www.instagram.com${post.pathname}`;
+        url = `https://www.instagram.com${post.pathname.replace(/^\/reels\//, "/reel/")}`;
       } catch {return NextResponse.json({error:"Ouvrez la publication Instagram précise (Reel ou post), pas le profil, puis relancez l’analyse."},{status:422});}
     }
 

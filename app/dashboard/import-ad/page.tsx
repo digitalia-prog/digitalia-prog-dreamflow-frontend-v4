@@ -7,6 +7,8 @@ import { useSearchParams } from "next/navigation";
 import { cleanInstagramCapture } from "@/lib/ugcInstagramCapture";
 import AnalysisResults, { type AnalysisResult } from "./AnalysisResults";
 import SaveCreative from "@/components/SaveCreative";
+import LocalAuthorizedTabCapture from "@/components/LocalAuthorizedTabCapture";
+import { sanitizeVisualReport } from "@/lib/ugcVisualGuard";
 import PrintCreativeReport from "@/components/PrintCreativeReport";
 import VideoIntelligenceCoverage from "@/components/VideoIntelligenceCoverage";
 import AdPerformanceForVideo from "@/components/AdPerformanceForVideo";
@@ -157,6 +159,15 @@ setMounted(true);
   const [message, setMessage] = useState("");
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
   const [forceVideo, setForceVideo] = useState(false);
+  // UGC_LOCAL_INSTAGRAM_IMPORT_V190 — test localhost only.
+  const [localMedia, setLocalMedia] = useState<{file: File; capture: boolean} | null>(null);
+  const [localPreview, setLocalPreview] = useState("");
+  useEffect(() => {
+    if (!localMedia) { setLocalPreview(""); return; }
+    const objectUrl = URL.createObjectURL(localMedia.file);
+    setLocalPreview(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [localMedia]);
   const [extensionPlayerReady, setExtensionPlayerReady] = useState(false);
   const [reportLocale,setReportLocale]=useState<ReportLocale>("en-US");
   useEffect(()=>{setReportLocale(readPreferredLocale());},[]);
@@ -223,7 +234,72 @@ setMounted(true);
   const creativeIsImage = ad?.creativeType === "image" ||
     (!isVideoCreative && Boolean(creativeUrl && isImageUrl(creativeUrl)));
 
+  const localInstagram = platform === "instagram" && !creativeIsImage &&
+    typeof window !== "undefined" && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+
+  function selectLocalMedia(media: {file: File; capture: boolean} | null) {
+    setLocalMedia(media);
+    setAnalysisResult(null);
+    setRecoveredPlaybackUrl("");
+    setExtensionPlayerReady(false);
+    setVerifiedPost(null);
+    setStatus("ready");
+    setMessage(media ? "Fichier prêt. Vérifiez le lecteur, puis lancez l’analyse." : "Préparez un fichier vidéo autorisé.");
+  }
+
+  async function analyzeLocalInstagram() {
+    if (!ad || !localMedia) { setMessage("Préparez la capture ou choisissez le fichier original autorisé."); return; }
+    if (status === "analyzing") return;
+    const {file, capture} = localMedia;
+    if (!file.size || file.size > 90 * 1024 * 1024 || !/\.(mp4|webm|mov|m4v|mpeg)$/i.test(file.name)) {
+      setStatus("error"); setMessage("Vidéo invalide : MP4, WebM, MOV, M4V ou MPEG, maximum 90 Mo."); return;
+    }
+    setStatus("analyzing"); setMessage("Traitement du fichier local : audio, images et DATA…");
+    setAnalysisResult(null); setExtensionPlayerReady(false); setRecoveredPlaybackUrl(""); setVerifiedPost(null);
+    const provenance = capture
+      ? "Capture autorisée d’un onglet, et non fichier original. Horodatages et variations de pixels relatifs à la capture : l’interface et les sons externes peuvent affecter les mesures. Ne pas aligner la rétention de la régie sur ces timecodes."
+      : "Fichier original déclaré par l’utilisateur ; correspondance avec la publication non vérifiée automatiquement.";
+    const language = REPORT_LANGUAGES[readPreferredLocale()];
+    const notes = JSON.stringify({provenance, sourceUrl, adText: ad.adText || "", callToAction: ad.callToAction || "", advertiserName: ad.advertiserName || ""});
+    async function readJson(response: Response, stage: string) {
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data) throw new Error(`${stage} : HTTP ${response.status}`);
+      return data;
+    }
+    try {
+      const worker = process.env.NEXT_PUBLIC_VIDEO_WORKER_URL;
+      if (worker !== "https://ugc-growth-video-worker-staging-v190.up.railway.app") throw new Error("Configurez le worker staging avant la compilation.");
+      const tickets = await readJson(await fetch("/api/worker-ticket", {
+        method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({kind:"video"})
+      }), "Autorisation worker");
+      if (typeof tickets.transcription !== "string" || typeof tickets.visual !== "string") throw new Error("Tickets de traitement indisponibles.");
+      const audioForm = new FormData(); audioForm.append("file", file);
+      let transcript = "";
+      let transcriptSegments: Array<{start:number;end:number;text:string}> = [];
+      let audioFailed = false;
+      try {
+        const audio = await readJson(await fetch(`${worker}/upload-transcribe`, {method:"POST",headers:{"X-UGC-Upload-Ticket":tickets.transcription},body:audioForm}), "Transcription");
+        transcript = typeof audio.transcript === "string" ? audio.transcript.trim() : "";
+        transcriptSegments = Array.isArray(audio.transcriptSegments) ? audio.transcriptSegments.filter((x:any) => Number.isFinite(x?.start) && Number.isFinite(x?.end) && x.start >= 0 && x.end >= x.start && typeof x.text === "string").slice(0,300) : [];
+      } catch { audioFailed = true; }
+      const visualForm = new FormData();
+      visualForm.append("file",file); visualForm.append("transcript",transcript); visualForm.append("language",language);
+      visualForm.append("context",JSON.stringify({sourcePlatform:platform, platform, creativeType:"video", notes, adText:ad.adText || "", advertiserName:ad.advertiserName || "", callToAction:ad.callToAction || ""}));
+      const rawVisual = await readJson(await fetch(`${worker}/visual-analyze-upload`,{method:"POST",headers:{"X-UGC-Upload-Ticket":tickets.visual},body:visualForm}),"Analyse visuelle");
+      if (!rawVisual.visualAnalysisAvailable) throw new Error("Le fichier local n’a pas fourni d’images exploitables. Aucun rapport synchronisé créé.");
+      const visual = sanitizeVisualReport(rawVisual);
+      if (visual.videoIntelligenceV16) visual.videoIntelligenceV16 = {...visual.videoIntelligenceV16, limitations:[...(Array.isArray(visual.videoIntelligenceV16.limitations) ? visual.videoIntelligenceV16.limitations : []),provenance]};
+      const data = await readJson(await fetch("/api/analyze-upload",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({visualAnalysisAvailable:true,visualPayload:visual,transcript,transcriptSegments,platform,language,offer:ad.advertiserName || "",extraNotes:notes,uploadType:"video"})}),"Analyse créative");
+      const diagnostic = data.diagnosticV15 ? {...data.diagnosticV15,limitations:[...(Array.isArray(data.diagnosticV15.limitations) ? data.diagnosticV15.limitations : []),provenance]} : data.diagnosticV15;
+      setAnalysisResult({...data,...visual,diagnosticV15:diagnostic,transcript,transcriptSegments,analysisMode:transcript ? "video_audio" : "video_visual",sourceEvidence:extractDescriptionEvidence(ad.adText || "")});
+      setStatus("success"); setMessage(audioFailed ? "Analyse visuelle reçue ; transcription indisponible." : "Analyse du fichier local reçue. Le lecteur et les preuves utilisent ce même fichier.");
+    } catch (error) {
+      setStatus("error"); setMessage(error instanceof Error ? error.message : "Analyse du fichier local impossible.");
+    }
+  }
+
   async function startAnalysis() {
+    if (localInstagram) { await analyzeLocalInstagram(); return; }
     if (!ad) {
       setStatus("error");
       setMessage(
@@ -333,6 +409,10 @@ setMounted(true);
     }
 
     setStatus("ready");
+    if (localInstagram) {
+      selectLocalMedia(null);
+      return;
+    }
 
     if (hasStartedAutomatically.current) {
       return;
@@ -576,8 +656,15 @@ if (!ad) {
               </label>
             ) : null}
 
-            <div className="mt-5 overflow-hidden rounded-2xl border border-white/10 bg-black/25">
-              {isVideoCreative && creativeUrl && !isImageUrl(creativeUrl) && !isBlobUrl(creativeUrl) ? (
+             {localInstagram && <div className="mt-4 space-y-3">
+               <LocalAuthorizedTabCapture disabled={status === "analyzing"} onStart={() => selectLocalMedia(null)} onFile={(file) => selectLocalMedia({file,capture:true})}/>
+               <label className="block text-sm text-white/75">Ou sélectionner le fichier vidéo original autorisé
+                 <input type="file" accept="video/mp4,video/webm,video/quicktime,video/mpeg,.m4v" disabled={status === "analyzing"} className="mt-2 block w-full text-xs" onChange={e => {const file=e.target.files?.[0]; if(file) selectLocalMedia({file,capture:false}); e.target.value="";}}/>
+               </label>
+               {localMedia && <p className="text-xs text-white/65">{localMedia.file.name} · {localMedia.capture ? "Capture d’onglet : timecodes et DATA propres à la capture, pas à l’original." : "Fichier original déclaré par l’utilisateur."}</p>}
+             </div>}
+             <div className="mt-5 overflow-hidden rounded-2xl border border-white/10 bg-black/25">
+               {localInstagram ? (localPreview ? <video key={localPreview} src={localPreview} controls playsInline className="aspect-video w-full object-contain"/> : <p className="p-6 text-sm text-white/55">Préparez la capture vidéo avec le son ou choisissez un fichier autorisé.</p>) : isVideoCreative && creativeUrl && !isImageUrl(creativeUrl) && !isBlobUrl(creativeUrl) ? (
                 <video
                   src={creativeUrl}
                   controls
@@ -652,8 +739,8 @@ if (!ad) {
             <button
               type="button"
               onClick={() => void startAnalysis()}
-              disabled={status === "analyzing"}
-              className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-5 py-3 text-sm font-semibold text-white transition hover:from-purple-500 hover:to-fuchsia-500 disabled:cursor-not-allowed disabled:opacity-50"
+               disabled={status === "analyzing" || (localInstagram && !localMedia)}
+               className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-5 py-3 text-sm font-semibold text-white transition hover:from-purple-500 hover:to-fuchsia-500 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {status === "analyzing"
                 ? "Analyse en cours…"
@@ -688,7 +775,7 @@ if (!ad) {
         />
       ) : null}
       {analysisResult && <PrintCreativeReport result={analysisResult} name={resolvedAuthor || platformLabel} />}
-      {analysisResult && isVideoCreative && !extensionPlayerReady && (
+      {analysisResult && isVideoCreative && !extensionPlayerReady && !localInstagram && (
         <div className="rounded-2xl border border-white/10 p-4 text-sm text-white/70">
           Si la source ne permet pas la lecture directe, utilisez le fichier vidéo original dont vous disposez légalement. Une nouvelle analyse de ce fichier évite de synchroniser un autre contenu avec les preuves existantes.
           <a href={`/dashboard/analyze-upload?mode=video&sourcePlatform=${encodeURIComponent(platform)}`} className="ml-2 underline text-violet-300">Analyser le fichier MP4</a>
@@ -697,11 +784,11 @@ if (!ad) {
       {analysisResult ? (
         <AnalysisResults
           sourcePlatform={platform}
-          videoName={sourceUrl || creativeUrl || ad.advertiserName}
+           videoName={localInstagram && localMedia ? localMedia.file.name : sourceUrl || creativeUrl || ad.advertiserName}
           youtubeVideoId={youtubeVideoId}
           capturedCta={ad.callToAction}
           onPlayerReady={setExtensionPlayerReady}
-          videoSrc={platform === "instagram" ? recoveredPlaybackUrl || undefined : isVideoCreative && /^https?:/i.test(creativeUrl) && !isImageUrl(creativeUrl) ? creativeUrl : undefined}
+           videoSrc={localInstagram ? localPreview || undefined : platform === "instagram" ? recoveredPlaybackUrl || undefined : isVideoCreative && /^https?:/i.test(creativeUrl) && !isImageUrl(creativeUrl) ? creativeUrl : undefined}
           result={analysisResult}
           fallbackCreativeType={ad.creativeType}
         />

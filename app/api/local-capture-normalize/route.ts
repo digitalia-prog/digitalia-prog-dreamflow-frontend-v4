@@ -60,10 +60,25 @@ export async function POST(request: Request) {
     if (!Number.isFinite(duration) || duration <= 0 || duration > 185 || !data.streams?.some((s: {codec_type: string}) => s.codec_type === "video") || !data.streams?.some((s: {codec_type: string}) => s.codec_type === "audio")) {
       return error("Durée ou pistes de capture invalides. Aucun envoi au moteur.", 422);
     }
+    // UGC_LOCAL_AUDIO_GUARD_V1: check the decoded signal, not just track presence.
+    // Peak <= -70 dBFS throughout is effectively silent. This is not speech detection.
+    const audio = await run("ffmpeg", [
+      "-nostdin", "-hide_banner", "-loglevel", "info", "-nostats", "-xerror",
+      "-protocol_whitelist", "file,pipe", "-f", "matroska", "-i", output,
+      "-map", "0:a:0", "-vn", "-sn", "-dn", "-af", "volumedetect", "-f", "null", "-",
+    ], { timeout: 30000, maxBuffer: 1024 * 1024 });
+    const peakMatch = audio.stderr.match(/max_volume:\s*(-?(?:\d+(?:\.\d+)?|inf))\s*dB/i);
+    const peak = peakMatch?.[1].toLowerCase() === "-inf" ? -Infinity : Number(peakMatch?.[1]);
+    if (!peakMatch || Number.isNaN(peak) || peak === Infinity) {
+      return error("Signal audio non vérifiable. Aucun envoi au moteur. Recommencez la capture.", 422);
+    }
+    if (peak <= -70) {
+      return error("Capture silencieuse détectée. Activez le son Instagram, vérifiez le partage audio de l’onglet et recommencez. Aucun quota IA consommé par la préparation.", 422);
+    }
     const size = (await stat(output)).size;
     if (size > MAX_BYTES || !size) return error("Fichier normalisé invalide.", 422);
     const bytes = new Uint8Array(await readFile(output));
-    return new Response(bytes, { headers: { "Content-Type": "video/webm", "Content-Length": String(size), "X-UGC-Duration": String(duration), "Cache-Control": "no-store" } });
+    return new Response(bytes, { headers: { "Content-Type": "video/webm", "Content-Length": String(size), "X-UGC-Duration": String(duration), "X-UGC-Audio-Peak": String(peak), "Cache-Control": "no-store" } });
   } catch (e) {
     console.error("[UGC_LOCAL_CAPTURE_NORMALIZE]", e instanceof Error ? e.name : "error");
     return error("La normalisation locale a échoué. Vérifiez FFmpeg et la capture.", 422);

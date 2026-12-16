@@ -70,24 +70,27 @@ export default function LocalAuthorizedTabCapture({ disabled, onStart, onFile }:
         const recorded = new File(chunks, `instagram-capture-onglet-${Date.now()}.webm`, { type: "video/webm" });
         setDownloadFile(recorded);
         setPhase("normalizing");
-        setMessage("Préparation locale du WebM : durée et synchronisation. Aucun envoi au moteur IA.");
+        setMessage("Préparation locale du WebM : durée, synchronisation et contrôle du signal audio. Aucun envoi au moteur IA.");
         try {
           const response = await fetch("/api/local-capture-normalize", {
             method: "POST", headers: { "Content-Type": "video/webm" }, body: recorded,
-            signal: AbortSignal.timeout(90000),
+            signal: AbortSignal.timeout(135000),
           });
           if (!response.ok) {
             const data = await response.json().catch(() => null);
             throw new Error(data?.error || `Normalisation HTTP ${response.status}`);
           }
           const duration = Number(response.headers.get("X-UGC-Duration"));
+          const peakHeader = response.headers.get("X-UGC-Audio-Peak");
+          const peak = Number(peakHeader);
+          if (peakHeader === null || !Number.isFinite(peak) || peak <= -70) throw new Error("Signal audio non validé. Recommencez la capture.");
           const normalized = await response.blob();
           if (!Number.isFinite(duration) || duration <= 0 || !normalized.size || normalized.size > MAX_BYTES) throw new Error("Durée ou fichier normalisé invalide.");
           if (!live.current || discard.current) return;
           const prepared = new File([normalized], recorded.name.replace(/\.webm$/, "-normalisee.webm"), { type: "video/webm" });
           setDownloadFile(prepared);
           onFile(prepared);
-          setMessage(`Capture normalisée : ${duration.toFixed(2)} s. Vérifiez le lecteur avant de lancer l’analyse. Aucun envoi automatique.`);
+          setMessage(`Capture normalisée : ${duration.toFixed(2)} s. Signal audio détecté. Vérifiez le lecteur avant de lancer l’analyse. Aucun envoi automatique.`);
         } catch (error) {
           if (live.current && !discard.current) setMessage(`${error instanceof Error ? error.message : "Normalisation impossible."} La capture brute reste téléchargeable ; analyse non préparée.`);
         } finally {

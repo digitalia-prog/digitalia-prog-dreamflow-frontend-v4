@@ -165,6 +165,14 @@ setMounted(true);
   // UGC_LOCAL_INSTAGRAM_IMPORT_V190 — test localhost only.
   const [localMedia, setLocalMedia] = useState<{file: File; capture: boolean} | null>(null);
   const [localPreview, setLocalPreview] = useState("");
+  const [directRawFile, setDirectRawFile] = useState<File | null>(null);
+  const [directRawUrl, setDirectRawUrl] = useState("");
+  useEffect(() => {
+    if (!directRawFile) { setDirectRawUrl(""); return; }
+    const objectUrl = URL.createObjectURL(directRawFile);
+    setDirectRawUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [directRawFile]);
   useEffect(() => {
     if (!localMedia) { setLocalPreview(""); return; }
     const objectUrl = URL.createObjectURL(localMedia.file);
@@ -303,7 +311,7 @@ setMounted(true);
   }
 
   // UGC_DIRECT_CAPTURE_V2 — only the localhost receiver hands over a file.
-  async function acceptDirectCapture(file: File) {
+  async function acceptDirectCapture(file: File, input: HTMLInputElement) {
     if (!localInstagram || !directCaptureToken || directCaptureStarted.current || status === "analyzing") return;
     directCaptureStarted.current = true;
     selectLocalMedia(null);
@@ -311,6 +319,8 @@ setMounted(true);
     setMessage("Capture directe reçue. Vérification locale de la durée et du signal audio…");
     try {
       if (!file.size || file.size > 90 * 1024 * 1024 || file.type !== "video/webm") throw new Error("Capture directe invalide.");
+      setDirectRawFile(file);
+      input.dataset.captureReceived = directCaptureToken;
       const response = await fetch("/api/local-capture-normalize", {
         method:"POST", headers:{"Content-Type":"video/webm"}, body:file, signal:AbortSignal.timeout(120000),
       });
@@ -692,15 +702,20 @@ if (!ad) {
             ) : null}
 
              {localInstagram && <div className="mt-4 space-y-3">
-               {directCaptureToken && <><p className="text-xs text-violet-200">Capture directe autorisée : transfert, contrôle audio puis analyse automatique.</p><input hidden type="file" accept="video/webm" id="ugc-direct-capture-input-v2" data-capture-token={directCaptureToken} onChange={e => {const file=e.target.files?.[0]; e.target.value=""; if(file) void acceptDirectCapture(file);}} /></>}
-               <LocalAuthorizedTabCapture disabled={status === "analyzing"} onStart={() => selectLocalMedia(null)} onFile={(file) => selectLocalMedia({file,capture:true})}/>
-               <label className="block text-sm text-white/75">Ou sélectionner le fichier vidéo original autorisé
+               {directCaptureToken && <><p className="text-xs text-violet-200">Capture directe autorisée : transfert, contrôle audio puis analyse automatique.</p><input hidden type="file" accept="video/webm" id="ugc-direct-capture-input-v2" data-capture-token={directCaptureToken} onChange={e => {const input=e.currentTarget; const file=input.files?.[0]; input.value=""; if(file) void acceptDirectCapture(file,input);}} /></>}
+
+               {!directCaptureToken && <details className="rounded-xl border border-white/10 p-3">
+                  <summary className="cursor-pointer text-xs text-white/65">Capture manuelle de secours (ouvre le sélecteur Chrome)</summary>
+                  <LocalAuthorizedTabCapture disabled={status === "analyzing"} onStart={() => selectLocalMedia(null)} onFile={(file) => selectLocalMedia({file,capture:true})}/>
+                </details>}
+                <label className="block text-sm text-white/75">Ou sélectionner le fichier vidéo original autorisé
                  <input type="file" accept="video/mp4,video/webm,video/quicktime,video/mpeg,.m4v" disabled={status === "analyzing"} className="mt-2 block w-full text-xs" onChange={e => {const file=e.target.files?.[0]; if(file) selectLocalMedia({file,capture:false}); e.target.value="";}}/>
                </label>
-               {localMedia && <p className="text-xs text-white/65">{localMedia.file.name} · {localMedia.capture ? "Capture d’onglet : timecodes et DATA propres à la capture, pas à l’original." : "Fichier original déclaré par l’utilisateur."}</p>}
+               {localMedia?.capture && localPreview ? <a href={localPreview} download={localMedia.file.name} className="block text-xs font-semibold text-violet-300">Télécharger la capture WebM normalisée</a> : directRawFile && directRawUrl ? <a href={directRawUrl} download={directRawFile.name} className="block text-xs font-semibold text-violet-300">Télécharger la capture WebM brute</a> : null}
+                {localMedia && <p className="text-xs text-white/65">{localMedia.file.name} · {localMedia.capture ? "Capture d’onglet : timecodes et DATA propres à la capture, pas à l’original." : "Fichier original déclaré par l’utilisateur."}</p>}
              </div>}
              <div className="mt-5 overflow-hidden rounded-2xl border border-white/10 bg-black/25">
-               {localInstagram ? (localPreview ? <video key={localPreview} src={localPreview} controls playsInline className="aspect-video w-full object-contain"/> : <p className="p-6 text-sm text-white/55">Préparez la capture vidéo avec le son ou choisissez un fichier autorisé.</p>) : isVideoCreative && creativeUrl && !isImageUrl(creativeUrl) && !isBlobUrl(creativeUrl) ? (
+               {localInstagram ? (localPreview ? <video key={localPreview} src={localPreview} controls playsInline className="aspect-video w-full object-contain"/> : <p className="p-6 text-sm text-white/55">La capture directe arrive depuis l’extension Chrome. Vous pouvez aussi importer un fichier autorisé.</p>) : isVideoCreative && creativeUrl && !isImageUrl(creativeUrl) && !isBlobUrl(creativeUrl) ? (
                 <video
                   src={creativeUrl}
                   controls

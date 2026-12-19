@@ -198,7 +198,7 @@
     const button = document.createElement("button");
     button.id = BUTTON_ID;
     button.type = "button";
-    button.textContent = "✦ UGC Growth · Import manuel";
+    button.textContent = isReel() ? "✦ UGC Growth · Utiliser l’icône Chrome" : "✦ UGC Growth · Import";
     button.style.border = "1px solid rgba(168,85,247,.45)";
     button.style.borderRadius = "14px";
     button.style.padding = "12px 16px";
@@ -212,6 +212,10 @@
     button.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
+      if (isReel() || findCreativeMedia().type === "video") {
+        button.textContent = "Cliquez sur UGC Growth dans la barre Chrome";
+        return;
+      }
       openInUgcGrowth();
     });
 
@@ -224,7 +228,7 @@
   // UGC_DIRECT_CAPTURE_V2 — playback control only after toolbar authorization.
   let directRun = null;
   function directSource() {
-    return location.origin + location.pathname.replace(/\/$/, "");
+    return location.origin + location.pathname.replace(/^\/reels\//, "/reel/").replace(/\/$/, "");
   }
   function directVideo() {
     const candidates = [...document.querySelectorAll("video")].filter(v => {
@@ -236,42 +240,58 @@
   function directRelease() {
     const run=directRun; directRun=null; if (!run) return;
     clearInterval(run.timer);run.video.removeEventListener("ended",run.ended);
-    run.video.loop=run.loop;
+    run.video.loop=run.loop;run.video.muted=run.muted;run.video.volume=run.volume;
     const wrapper=document.getElementById(WRAPPER_ID); if(wrapper)wrapper.style.visibility="";
   }
-  function directReport(type, error) {
-    const run=directRun;if(!run||run.reported)return;run.reported=true;
+  function directReport(type,error){
+    const run=directRun;
+    if(!run||run.reported)return;
+    run.reported=true; run.outcome=type; run.reason=error;
     clearInterval(run.timer);run.video.removeEventListener("ended",run.ended);
-    chrome.runtime.sendMessage({target:"ugc-background-v2",type,token:run.token,error}).catch(()=>directRelease());
   }
   chrome.runtime.onMessage.addListener((m,sender,reply)=>{
     if(sender.id!==chrome.runtime.id||sender.tab)return;
+    if(m?.type==="UGC_STATUS_018"){
+      const r=directRun;
+      if(!r||r.token!==m.token||directSource()!==r.url){reply({ok:false,error:"Session ou Reel changé."});return;}
+      const v=r.video;
+      if(r.outcome==="abort"||!v.isConnected||v.muted||v.volume===0||directVideo()!==v){
+        reply({ok:false,error:r.reason||"Vidéo ou son modifié."});return;
+      }
+      reply({ok:true,token:r.token,url:r.url,done:r.outcome==="ended"||v.ended,
+        time:v.currentTime,duration:v.duration,paused:v.paused});
+      return;
+    }
     if(m?.type==="UGC_DIRECT_INSPECT_V2") {
       const video=directVideo();
       if(!isSupportedPage()||!video||!Number.isFinite(video.duration)||video.duration<1||video.duration>170) {reply({ok:false,error:"Ouvrez une seule vidéo Instagram entièrement visible, de 1 à 170 secondes."});return;}
-      if(video.muted||video.volume===0){reply({ok:false,error:"Activez le son de cette vidéo avant de cliquer sur l’extension."});return;}
+
       reply({ok:true,data:extractData()});return;
     }
     if(m?.type==="UGC_DIRECT_RELEASE_V2"){if(directRun?.token===m.token)directRelease();reply({ok:true});return;}
     if(m?.type!=="UGC_DIRECT_PLAY_V2")return;
     (async()=>{
-      const video=directVideo();if(directRun||!video||directSource()!==m.url||video.muted||video.volume===0||!Number.isFinite(video.duration)||video.duration<1||video.duration>170)throw Error("Vidéo changée ou son coupé.");
-      const run={video,token:m.token,url:m.url,loop:video.loop,reported:false,last:0,started:Date.now(),progress:Date.now(),timer:null,ended:()=>directReport("ended")};directRun=run;
+      const video=directVideo();if(directRun||!video||directSource()!==m.url||!Number.isFinite(video.duration)||video.duration<1||video.duration>170)throw Error("Vidéo changée ou son coupé.");
+      const run={video,token:m.token,url:m.url,loop:video.loop,muted:video.muted,volume:video.volume,reported:false,last:0,started:Date.now(),progress:Date.now(),timer:null,ended:()=>directReport("ended")};directRun=run;
       try{
-        video.loop=false;const wrapper=document.getElementById(WRAPPER_ID);if(wrapper)wrapper.style.visibility="hidden";
+        video.loop=false;video.muted=false;if(video.volume===0)video.volume=0.5;const wrapper=document.getElementById(WRAPPER_ID);if(wrapper)wrapper.style.visibility="hidden";
         video.currentTime=0;
         await video.play();
         if(directRun!==run)throw Error("Capture interrompue.");
         video.addEventListener("ended",run.ended,{once:true});
         run.timer=setInterval(()=>{
           if(directRun!==run)return;
-          if(directSource()!==run.url||directVideo()!==video||video.muted||video.volume===0){directReport("abort","Publication, cadrage ou son modifié pendant la capture.");return;}
+          if(directSource()!==run.url){directReport("abort","Publication modifiée.");return;}
+          if(!video.isConnected){directReport("abort","Élément vidéo remplacé.");return;}
+          const rect=video.getBoundingClientRect();
+          if(rect.width<80||rect.height<80||rect.left<-2||rect.top<-2||rect.right>innerWidth+2||rect.bottom>innerHeight+2){directReport("abort","Vidéo sortie du cadrage.");return;}
+          if(video.muted||video.volume===0){directReport("abort","Son coupé pendant la capture.");return;}
           const now=video.currentTime;
-          if(video.ended||(run.last>video.duration-0.8&&run.last>now+0.5)){directReport("ended");return;}
+          if(video.ended||now>=video.duration-0.25||(run.last>video.duration-0.8&&run.last>now+0.5)){video.pause();directReport("ended");return;}
           if(now>run.last+0.02){run.progress=Date.now();}
           if(Date.now()-run.progress>10000){directReport("abort","Lecture interrompue ou bloquée.");return;}
           run.last=now;
-        },200);
+        },50);
         return {ok:true};
       }catch(e){directRelease();throw e;}
     })().then(reply,e=>reply({ok:false,error:String(e.message||e)}));return true;

@@ -30,6 +30,7 @@ type CapturedAd = {
   videoId?: string;
   title?: string;
   creativeType?: "video" | "image" | "unknown" | string;
+  excerpt?: boolean;
   capturedAt?: string;
 };
 
@@ -127,7 +128,7 @@ export default function ImportAdPage() {
   const directCaptureToken = /^[a-f0-9-]{36}$/i.test(directCaptureParam) ? directCaptureParam : "";
   const directCaptureStarted = useRef(false);
 
-  const ad = useMemo(() => {
+  const ad = useMemo<CapturedAd | null>(() => {
     const decoded = decodePayload(payload);
     if (decoded) {
       return cleanInstagramCapture(decoded);
@@ -245,7 +246,8 @@ setMounted(true);
   const creativeIsImage = ad?.creativeType === "image" ||
     (!isVideoCreative && Boolean(creativeUrl && isImageUrl(creativeUrl)));
 
-  const localInstagram = platform === "instagram" && !creativeIsImage &&
+  const youtubeCapture = platform === "youtube" && Boolean(directCaptureToken) && Boolean(youtubeVideoId);
+  const localVideoImport = (platform === "instagram" || youtubeCapture) && !creativeIsImage &&
     typeof window !== "undefined" && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
 
   function selectLocalMedia(media: {file: File; capture: boolean} | null) {
@@ -258,7 +260,7 @@ setMounted(true);
     setMessage(media ? "Fichier prêt. Vérifiez le lecteur, puis lancez l’analyse." : "Préparez un fichier vidéo autorisé.");
   }
 
-  async function analyzeLocalInstagram(mediaOverride?: {file: File; capture: boolean}) {
+  async function analyzeLocalVideo(mediaOverride?: {file: File; capture: boolean}) {
     const media = mediaOverride || localMedia;
     if (!ad || !media) { setMessage("Préparez la capture ou choisissez le fichier original autorisé."); return; }
     if (status === "analyzing" && !mediaOverride) return;
@@ -268,8 +270,9 @@ setMounted(true);
     }
     setStatus("analyzing"); setMessage("Traitement du fichier local : audio, images et DATA…");
     setAnalysisResult(null); setExtensionPlayerReady(false); setRecoveredPlaybackUrl(""); setVerifiedPost(null);
+    const excerptNote = youtubeCapture && capture && ad.excerpt ? "Extrait limité aux 165 premières secondes de la vidéo YouTube. " : "";
     const provenance = capture
-      ? "Capture autorisée d’un onglet, et non fichier original. Horodatages et variations de pixels relatifs à la capture : l’interface et les sons externes peuvent affecter les mesures. Ne pas aligner la rétention de la régie sur ces timecodes."
+      ? excerptNote + "Capture autorisée d’un onglet, et non fichier original. Horodatages et variations de pixels relatifs à la capture : l’interface et les sons externes peuvent affecter les mesures. Ne pas aligner la rétention de la régie sur ces timecodes."
       : "Fichier original déclaré par l’utilisateur ; correspondance avec la publication non vérifiée automatiquement.";
     const language = REPORT_LANGUAGES[readPreferredLocale()];
     const notes = JSON.stringify({provenance, sourceUrl, adText: ad.adText || "", callToAction: ad.callToAction || "", advertiserName: ad.advertiserName || ""});
@@ -312,7 +315,7 @@ setMounted(true);
 
   // UGC_DIRECT_CAPTURE_V2 — only the localhost receiver hands over a file.
   async function acceptDirectCapture(file: File, input: HTMLInputElement) {
-    if (!localInstagram || !directCaptureToken || directCaptureStarted.current || status === "analyzing") return;
+    if (!localVideoImport || !directCaptureToken || directCaptureStarted.current || status === "analyzing") return;
     directCaptureStarted.current = true;
     selectLocalMedia(null);
     setStatus("analyzing");
@@ -336,7 +339,7 @@ setMounted(true);
       const prepared = new File([blob], file.name.replace(/\.webm$/, "-normalisee.webm"), {type:"video/webm"});
       const media = {file:prepared,capture:true};
       selectLocalMedia(media);
-      await analyzeLocalInstagram(media);
+      await analyzeLocalVideo(media);
     } catch (error) {
       setStatus("error");
       setMessage(error instanceof Error ? error.message : "Préparation directe impossible.");
@@ -344,7 +347,7 @@ setMounted(true);
   }
 
   async function startAnalysis() {
-    if (localInstagram) { await analyzeLocalInstagram(); return; }
+    if (localVideoImport) { await analyzeLocalVideo(); return; }
     if (!ad) {
       setStatus("error");
       setMessage(
@@ -454,7 +457,7 @@ setMounted(true);
     }
 
     setStatus("ready");
-    if (localInstagram) {
+    if (localVideoImport) {
       selectLocalMedia(null);
       return;
     }
@@ -701,7 +704,8 @@ if (!ad) {
               </label>
             ) : null}
 
-             {localInstagram && <div className="mt-4 space-y-3">
+             {localVideoImport && <div className="mt-4 space-y-3">
+               {youtubeCapture && ad?.excerpt && (!localMedia || localMedia.capture) && <p>Capture YouTube limitée aux 2 min 45 premières secondes. Les résultats concernent cet extrait.</p>}
                {directCaptureToken && <><p className="text-xs text-violet-200">Capture directe autorisée : transfert, contrôle audio puis analyse automatique.</p><input hidden type="file" accept="video/webm" id="ugc-direct-capture-input-v2" data-capture-token={directCaptureToken} onChange={e => {const input=e.currentTarget; const file=input.files?.[0]; input.value=""; if(file) void acceptDirectCapture(file,input);}} /></>}
 
                {!directCaptureToken && <details className="rounded-xl border border-white/10 p-3">
@@ -715,7 +719,7 @@ if (!ad) {
                 {localMedia && <p className="text-xs text-white/65">{localMedia.file.name} · {localMedia.capture ? "Capture d’onglet : timecodes et DATA propres à la capture, pas à l’original." : "Fichier original déclaré par l’utilisateur."}</p>}
              </div>}
              <div className="mt-5 overflow-hidden rounded-2xl border border-white/10 bg-black/25">
-               {localInstagram ? (localPreview ? <video key={localPreview} src={localPreview} controls playsInline className="aspect-video w-full object-contain"/> : <p className="p-6 text-sm text-white/55">La capture directe arrive depuis l’extension Chrome. Vous pouvez aussi importer un fichier autorisé.</p>) : isVideoCreative && creativeUrl && !isImageUrl(creativeUrl) && !isBlobUrl(creativeUrl) ? (
+               {localVideoImport ? (localPreview ? <video key={localPreview} src={localPreview} controls playsInline className="aspect-video w-full object-contain"/> : <p className="p-6 text-sm text-white/55">La capture directe arrive depuis l’extension Chrome. Vous pouvez aussi importer un fichier autorisé.</p>) : isVideoCreative && creativeUrl && !isImageUrl(creativeUrl) && !isBlobUrl(creativeUrl) ? (
                 <video
                   src={creativeUrl}
                   controls
@@ -790,7 +794,7 @@ if (!ad) {
             <button
               type="button"
               onClick={() => void startAnalysis()}
-               disabled={status === "analyzing" || (localInstagram && !localMedia)}
+               disabled={status === "analyzing" || (localVideoImport && !localMedia)}
                className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-5 py-3 text-sm font-semibold text-white transition hover:from-purple-500 hover:to-fuchsia-500 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {status === "analyzing"
@@ -826,7 +830,7 @@ if (!ad) {
         />
       ) : null}
       {analysisResult && <PrintCreativeReport result={analysisResult} name={resolvedAuthor || platformLabel} />}
-      {analysisResult && isVideoCreative && !extensionPlayerReady && !localInstagram && (
+      {analysisResult && isVideoCreative && !extensionPlayerReady && !localVideoImport && (
         <div className="rounded-2xl border border-white/10 p-4 text-sm text-white/70">
           Si la source ne permet pas la lecture directe, utilisez le fichier vidéo original dont vous disposez légalement. Une nouvelle analyse de ce fichier évite de synchroniser un autre contenu avec les preuves existantes.
           <a href={`/dashboard/analyze-upload?mode=video&sourcePlatform=${encodeURIComponent(platform)}`} className="ml-2 underline text-violet-300">Analyser le fichier MP4</a>
@@ -835,11 +839,11 @@ if (!ad) {
       {analysisResult ? (
         <AnalysisResults
           sourcePlatform={platform}
-           videoName={localInstagram && localMedia ? localMedia.file.name : sourceUrl || creativeUrl || ad.advertiserName}
-          youtubeVideoId={youtubeVideoId}
+           videoName={localVideoImport && localMedia ? localMedia.file.name : sourceUrl || creativeUrl || ad.advertiserName}
+          youtubeVideoId={localVideoImport ? undefined : youtubeVideoId}
           capturedCta={ad.callToAction}
           onPlayerReady={setExtensionPlayerReady}
-           videoSrc={localInstagram ? localPreview || undefined : platform === "instagram" ? recoveredPlaybackUrl || undefined : isVideoCreative && /^https?:/i.test(creativeUrl) && !isImageUrl(creativeUrl) ? creativeUrl : undefined}
+           videoSrc={localVideoImport ? localPreview || undefined : platform === "instagram" ? recoveredPlaybackUrl || undefined : isVideoCreative && /^https?:/i.test(creativeUrl) && !isImageUrl(creativeUrl) ? creativeUrl : undefined}
           result={analysisResult}
           fallbackCreativeType={ad.creativeType}
         />

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "UGC Growth",
-  "version": "0.1.8",
+  "version": "0.1.10",
   "description": "Analysez une publicité avec UGC Growth depuis les bibliothèques publicitaires.",
   "permissions": [
     "activeTab",
@@ -81,7 +81,7 @@
     }
   ],
   "action": {
-    "default_title": "UGC Growth : analyser une vidéo Instagram autorisée (capture puis envoi IA). Cliquer à nouveau pour annuler la capture."
+    "default_title": "UGC Growth 0.1.10 · Capture autorisée de l’onglet et de son audio. Recliquez pour annuler."
   },
   "minimum_chrome_version": "116",
   "background": {

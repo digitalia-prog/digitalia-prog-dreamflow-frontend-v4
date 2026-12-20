@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const VERSION = "tiktok-v190-confirmed-media";
+  const VERSION = "tiktok-v190-check-card-1";
   const APP_URL = "http://localhost:3000";
   const BUTTON_CLASS = "ugc-growth-analyze-button";
   const WRAPPER_CLASS = "ugc-growth-button-wrapper";
@@ -237,14 +237,64 @@
     button.type = "button";
     button.className = BUTTON_CLASS;
     button.textContent = "✦ Analyser avec UGC Growth";
-    button.addEventListener("click", (event) => {
+    const original = button.textContent;
+    let pending = false;
+    function inspectCard() {
+      const videos = Array.from(container.querySelectorAll("video"));
+      if (videos.length > 1) return "Plusieurs vidéos · ouvrez See analytics";
+      const grid = /see analytics|view analytics|voir les analyses/i.test(container.innerText);
+      const data = extractAdData(container);
+      const v = videos[0];
+      if (v) {
+        const rect = v.getBoundingClientRect();
+        if (!rect.width || !rect.height || v.error || v.readyState < 2)
+          return "Lancez la vidéo sur cette carte";
+        if (v.currentSrc) {
+          if (!/^https?:/i.test(v.currentSrc) || !isUsableMediaUrl(v.currentSrc) || imageLike(v.currentSrc)) {
+            if (postType(data.sourceUrl) !== "video") return "Source non transférable · voir les détails";
+            data.creativeUrl = "";
+          } else data.creativeUrl = v.currentSrc;
+          data.creativeType = "video";
+        }
+      }
+      if (data.creativeType === "unknown" || (!data.creativeUrl && postType(data.sourceUrl) !== "video"))
+        return "Lancez la vidéo ou ouvrez See analytics";
+      if (grid && /CTR/i.test(data.adText) && /budget/i.test(data.adText)) data.adText = "";
+      return data;
+    }
+    button.addEventListener("click", async (event) => {
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
-      const data = extractAdData(container);
-      console.log(`[UGC Growth ${VERSION}] TikTok envoyé :`, data);
-      openInUgcGrowth(data);
+      if (pending) return;
+      pending = true;
+      const startPage = location.href;
+      const startText = extractText(container);
+      try {
+        for (let i = 0; i <= 24; i++) {
+          if (!button.isConnected || !container.contains(button) || location.href !== startPage) return;
+          const result = inspectCard();
+          if (typeof result !== "string") {
+            if (i && extractText(container) !== startText) {
+              button.textContent = "Carte modifiée · cliquez pour vérifier";
+              return;
+            }
+            if (i && navigator.userActivation?.isActive !== true) {
+              button.textContent = "Vidéo prête · cliquez pour analyser";
+              return;
+            }
+            button.textContent = original;
+            openInUgcGrowth(result);
+            return;
+          }
+          if (button.textContent !== result) button.textContent = result;
+          if (i < 24) await new Promise(resolve => setTimeout(resolve, 250));
+        }
+      } catch {
+        button.textContent = "Rechargez TikTok puis réessayez";
+      } finally { pending = false; }
     });
+
     return button;
   }
 

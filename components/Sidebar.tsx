@@ -63,92 +63,70 @@ function isActivePath(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function NavIcon({
-  name,
-  className = "h-[18px] w-[18px]",
-}: {
+const iconColors: Record<IconName, string> = {
+  home: "#72B8FF",
+  sparkles: "#51E3CC",
+  library: "#FFC361",
+  extensions: "#B09BFF",
+  wand: "#FF98C6",
+  media: "#FF877C",
+  campaign: "#FFAB67",
+  agency: "#60DAF5",
+  creator: "#98E58D",
+  settings: "#C0CDDE",
+};
+
+function NavIcon({ name, className = "h-[22px] w-[22px]", monochrome = false }: {
   name: IconName;
   className?: string;
+  monochrome?: boolean;
 }) {
-  const common = {
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.8,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-  };
-
   const paths: Record<IconName, ReactNode> = {
-    home: (
-      <>
-        <path d="M3.5 10.7 12 3.8l8.5 6.9" />
-        <path d="M5.8 9.8V20h12.4V9.8" />
-        <path d="M9.3 20v-5.8h5.4V20" />
-      </>
-    ),
-    sparkles: (
-      <>
-        <path d="M12 3 13.5 7.5 18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5L12 3Z" />
-        <path d="m19 15 .7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7L19 15Z" />
-        <path d="m5 14 .7 2.3L8 17l-2.3.7L5 20l-.7-2.3L2 17l2.3-.7L5 14Z" />
-      </>
-    ),
-    wand: (
-      <>
-        <path d="m4 20 11.5-11.5" />
-        <path d="m13.5 6.5 4 4" />
-        <path d="M18.5 3v3M20 4.5h-3" />
-        <path d="M5 7V4M3.5 5.5h3" />
-        <path d="M19 17v4M17 19h4" />
-      </>
-    ),
-    media: (
-      <>
-        <rect x="3" y="4" width="18" height="16" rx="3" />
-        <path d="m10 8 6 4-6 4V8Z" />
-      </>
-    ),
-    campaign: (
-      <>
-        <path d="M4 13V9l12-4v12L4 13Z" />
-        <path d="M8 14.3 9.5 20H6l-1.7-6.6" />
-        <path d="M19 8.5v5" />
-      </>
-    ),
-    agency: (
-      <>
-        <rect x="4" y="3" width="16" height="18" rx="2" />
-        <path d="M8 7h2M14 7h2M8 11h2M14 11h2M8 15h2M14 15h2M10 21v-3h4v3" />
-      </>
-    ),
-    creator: (
-      <>
-        <circle cx="12" cy="8" r="3" />
-        <path d="M5 20c.8-4 3.1-6 7-6s6.2 2 7 6" />
-      </>
-    ),
-    settings: (
-      <>
-        <circle cx="12" cy="12" r="3" />
-        <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.6v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z" />
-      </>
-    ),
-    library: (
-      <>
-        <rect x="4" y="4" width="16" height="16" rx="3" />
-        <path d="M8 8h8M8 12h8M8 16h5" />
-      </>
-    ),
-    extensions: (
-      <>
-        <rect x="7" y="7" width="10" height="10" rx="2" />
-        <path d="M12 3.5V7M12 17v3.5M3.5 12H7M17 12h3.5" />
-      </>
-    ),
+    home: (<>
+      <path d="M3 3h7v10H3z M14 3h7v6h-7z M3 17h7v4H3z M14 13h7v8h-7z" fill="currentColor" fillOpacity="0.35" stroke="none" />
+      <path d="M3 3h7v10H3z M14 13h7v8h-7z" fill="currentColor" stroke="none" />
+    </>),
+    sparkles: (<>
+      <path d="M10 3Q11 11 19 12Q11 13 10 21Q9 13 1 12Q9 11 10 3Z" fill="currentColor" fillOpacity="1" stroke="none" />
+      <path d="M19 1.8v6.4M15.8 5h6.4M19 17v4M17 19h4" />
+    </>),
+    library: (<>
+      <path d="M2 7V5Q2 3 4 3H9L12 6H20Q22 6 22 8V18Q22 21 19 21H5Q2 21 2 18Z" fill="currentColor" fillOpacity="0.35" stroke="currentColor" />
+      <path d="M2.5 10H21.5M14 16h4" />
+    </>),
+    extensions: (<>
+      <path d="M3 5H9C7 0 16 0 14 5H20V11C25 9 25 18 20 16V21H14C16 16 7 16 9 21H3V15C8 17 8 8 3 10Z" fill="currentColor" fillOpacity="0.35" stroke="currentColor" />
+      <path d="M9 5C7 0 16 0 14 5M20 11C24 9 24 18 20 16" />
+    </>),
+    wand: (<>
+      <path d="M3 3H15L20 8V21H3Z" fill="currentColor" fillOpacity="0.35" stroke="none" />
+      <path d="M7 16L8 12L17 3Q19 1 21 3T21 7L12 16L7 17ZM15 5L19 9M6 21H19" />
+    </>),
+    media: (<>
+      <path d="M2 7Q2 4 5 4H19Q22 4 22 7V17Q22 20 19 20H5Q2 20 2 17Z" fill="currentColor" fillOpacity="0.35" stroke="none" />
+      <path d="M10 8L16 12L10 16Z" fill="currentColor" />
+    </>),
+    campaign: (<>
+      <path d="M2 9H7L17 4V18L7 14H2ZM5 14L7 21H11L9 15" fill="currentColor" fillOpacity="0.35" stroke="none" />
+      <path d="M17 4V18M7 9V14M20 8Q23 11 20 14" />
+    </>),
+    agency: (<>
+      <path d="M3 21V4L13 2V21ZM13 9H21V21H13Z" fill="currentColor" fillOpacity="0.35" stroke="none" />
+      <path d="M2 21H22M7 7H9M7 11H9M7 15H9M17 12V13M17 16V17" />
+    </>),
+    creator: (<>
+      <path d="M10 3a4 4 0 1 1 0 8a4 4 0 1 1 0-8M2 21Q2 14 10 14T18 21Z" fill="currentColor" fillOpacity="0.78" stroke="none" />
+      <path d="M19 4V10M16 7H22" fill="currentColor" />
+    </>),
+    settings: (<>
+      <path d="M2 6H22M2 12H22M2 18H22" opacity="0.55" />
+      <path d="M8 6a2 2 0 1 1-4 0a2 2 0 1 1 4 0M20 12a2 2 0 1 1-4 0a2 2 0 1 1 4 0M12 18a2 2 0 1 1-4 0a2 2 0 1 1 4 0" fill="#111620" />
+    </>),
   };
-
   return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true" {...common}>
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true"
+      style={{ color: monochrome ? "currentColor" : iconColors[name] }}
+      stroke="currentColor" strokeWidth={1.85} fill="none" strokeLinecap="round" strokeLinejoin="round">
       {paths[name]}
     </svg>
   );
@@ -166,26 +144,19 @@ function DesktopLink({
   return (
     <Link
       href={item.href}
-      className={`group relative flex items-center gap-3 rounded-2xl px-3.5 py-3 text-sm font-medium transition-all duration-200 ${
+      aria-current={active ? "page" : undefined}
+      className={`group relative flex items-center gap-3 rounded-2xl px-3.5 py-[clamp(2px,calc(2vh_-_10px),8px)] text-sm font-medium transition-all duration-200 ${
         active
           ? "bg-white/[0.09] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.07)]"
-          : "text-white/50 hover:bg-white/[0.045] hover:text-white/90"
+          : "text-white/80 hover:bg-white/[0.045] hover:text-white/90"
       }`}
     >
-      {active ? (
-        <span className="absolute left-0 h-6 w-[3px] rounded-r-full bg-gradient-to-b from-violet-400 to-fuchsia-500 shadow-[0_0_14px_rgba(139,92,246,0.8)]" />
-      ) : null}
-
-      <span
-        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition ${
-          active
-            ? "bg-violet-500/15 text-violet-300"
-            : "bg-white/[0.035] text-white/45 group-hover:text-white/75"
-        }`}
-      >
+      {active && <span className="absolute left-0 h-6 w-[3px] rounded-r-full"
+        style={{ backgroundColor: iconColors[item.icon] }} />}
+      <span className="flex size-[clamp(30px,5vh,36px)] shrink-0 items-center justify-center rounded-xl"
+        style={{ backgroundColor: iconColors[item.icon] + (active ? "30" : "19") }}>
         <NavIcon name={item.icon} />
       </span>
-
       <span className="truncate">{item.label}</span>
     </Link>
   );
@@ -204,8 +175,8 @@ export default function Sidebar({ userEmail = "" }: { userEmail?: string }) {
 
   return (
     <>
-      <aside className="sticky top-0 hidden h-screen w-[272px] shrink-0 border-r border-white/[0.07] bg-[#09090f]/95 px-4 py-5 backdrop-blur-xl lg:flex lg:flex-col">
-        <Link href="/dashboard/overview" className="mb-7 flex items-center gap-3 px-2">
+      <aside className="sticky top-0 hidden h-screen w-[272px] shrink-0 border-r border-white/[0.07] bg-[#09090f]/95 px-4 py-2 [@media(min-height:900px)]:py-5 backdrop-blur-xl lg:flex lg:flex-col">
+        <Link href="/dashboard/overview" className="mb-2 [@media(min-height:900px)]:mb-6 flex items-center gap-3 px-2">
           <span className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-violet-500 via-purple-600 to-fuchsia-600 shadow-[0_10px_35px_rgba(124,58,237,0.32)]">
             <span className="absolute inset-[1px] rounded-[15px] bg-white/[0.08]" />
             <span className="relative text-sm font-black tracking-tight text-white">UG</span>
@@ -223,53 +194,53 @@ export default function Sidebar({ userEmail = "" }: { userEmail?: string }) {
 
         <Link
           href="/dashboard/analyze-upload"
-          className="mb-6 flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-3.5 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(109,40,217,0.24)] transition hover:-translate-y-0.5 hover:from-violet-500 hover:to-fuchsia-500"
+          className="mb-2 [@media(min-height:900px)]:mb-5 flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-2.5 [@media(min-height:900px)]:py-3.5 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(109,40,217,0.24)] transition hover:-translate-y-0.5 hover:from-violet-500 hover:to-fuchsia-500"
         >
-          <NavIcon name="sparkles" className="h-[17px] w-[17px]" />
+          <NavIcon name="sparkles" monochrome className="h-[17px] w-[17px]" />
           Nouvelle analyse
         </Link>
 
-        <div className="flex-1 overflow-y-auto pr-1">
-          <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.19em] text-white/25">
+        <div className="min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-width:thin]">
+          <p className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-[0.19em] text-white/55">
             Intelligence
           </p>
 
-          <nav className="space-y-1">
+          <nav className="space-y-0.5">
             {primaryLinks.map((item) => (
               <DesktopLink key={item.href} item={item} pathname={pathname} />
             ))}
           </nav>
 
-          <div className="my-5 h-px bg-gradient-to-r from-transparent via-white/[0.08] to-transparent" />
+          <div className="my-1.5 [@media(min-height:800px)]:my-3 h-px bg-gradient-to-r from-transparent via-white/[0.08] to-transparent" />
 
-          <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.19em] text-white/25">
+          <p className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-[0.19em] text-white/55">
             Workspace
           </p>
 
-          <nav className="space-y-1">
+          <nav className="space-y-0.5">
             {workspaceLinks.map((item) => (
               <DesktopLink key={item.href} item={item} pathname={pathname} />
             ))}
           </nav>
         </div>
 
-        <div className="mt-5 border-t border-white/[0.07] pt-4">
+        <div className="mt-1.5 border-t border-white/[0.07] pt-1.5">
           <DesktopLink item={settingsLink} pathname={pathname} />
 
-          <div className="mt-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3.5">
+          <div className="mt-1 rounded-2xl border border-white/[0.07] bg-white/[0.025] px-3 py-1.5">
             <p className="truncate text-[11px] text-white/45">
               {userEmail || "Compte UGC Growth"}
             </p>
             <button
               type="button"
               onClick={signOut}
-              className="mt-2 text-[11px] font-semibold text-violet-300/75 transition hover:text-violet-200"
+              className="mt-0.5 block text-[11px] font-semibold text-violet-300/75 transition hover:text-violet-200"
             >
               Se déconnecter
             </button>
           </div>
 
-          <div className="mt-3 rounded-2xl border border-violet-400/10 bg-gradient-to-br from-violet-500/[0.08] to-fuchsia-500/[0.03] p-3.5">
+          <div className="mt-3 hidden [@media(min-height:1000px)]:block rounded-2xl border border-violet-400/10 bg-gradient-to-br from-violet-500/[0.08] to-fuchsia-500/[0.03] p-3.5">
             <div className="flex items-center gap-2 text-xs font-medium text-white/65">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_9px_rgba(52,211,153,0.75)]" />
               Intelligence Engine
@@ -311,7 +282,7 @@ export default function Sidebar({ userEmail = "" }: { userEmail?: string }) {
             aria-label="Nouvelle analyse"
             className="flex h-10 w-10 items-center justify-center rounded-[14px] border border-violet-300/20 bg-violet-500/15 text-violet-200 shadow-[0_8px_25px_rgba(109,40,217,0.18)]"
           >
-            <NavIcon name="sparkles" className="h-[18px] w-[18px]" />
+            <NavIcon name="sparkles" monochrome className="h-[18px] w-[18px]" />
           </Link>
         </div>
       </div>
@@ -327,14 +298,14 @@ export default function Sidebar({ userEmail = "" }: { userEmail?: string }) {
               aria-label={item.label}
               aria-current={active ? "page" : undefined}
               className={`relative flex min-w-0 flex-col items-center justify-center gap-1 rounded-[18px] px-1 py-2 text-[9px] font-medium transition ${
-                active ? "bg-white/[0.08] text-violet-200" : "text-white/35"
+                active ? "bg-white/[0.08] text-white" : "text-white/75"
               }`}
             >
               {active ? (
-                <span className="absolute top-1 h-0.5 w-5 rounded-full bg-violet-400 shadow-[0_0_10px_rgba(139,92,246,0.9)]" />
+                <span className="absolute top-1 h-0.5 w-5 rounded-full" style={{ backgroundColor: iconColors[item.icon] }} />
               ) : null}
 
-              <NavIcon name={item.icon} className="h-[19px] w-[19px]" />
+              <NavIcon name={item.icon} className="h-[21px] w-[21px]" />
               <span className="max-w-full truncate">{item.shortLabel || item.label}</span>
             </Link>
           );

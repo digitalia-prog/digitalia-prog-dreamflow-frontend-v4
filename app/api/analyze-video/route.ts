@@ -720,9 +720,11 @@ export async function POST(req: Request) {
     }
     
 
+    const networkReview = /^(?:instagram(?:reels?)?|ig|tiktok(?:ads)?|youtube(?:shorts?)?|yt(?:shorts?)?|meta(?:ads(?:library)?)?|facebook(?:ads|reels?)?|fb)$/i.test(String(analysisContext.sourcePlatform || platform).replace(/[\s_-]+/g,""));
     const visualContext = visualEvidenceForAnalysis(
       visualAnalysis,
-      transcriptSegments
+      transcriptSegments,
+      networkReview
     );
 
     const firstResult = await analyzeMultimodal({
@@ -745,6 +747,7 @@ export async function POST(req: Request) {
     const { analysis, qualityReview } = await reviewCreativeAnalysis({
       openai,
       analysis: firstResult,
+      networkReview,
       transcript,
       visualContext,
       transcriptSegments,
@@ -756,6 +759,7 @@ export async function POST(req: Request) {
       platform: analysisContext.sourcePlatform || platform,
       language: normalizeOutputLanguage(language),
       ...analysis,
+      ...(networkReview && !analysis.networkReading ? {creativeType:"",networkReading:{profile:"",cards:[]}} : {}),
       ...sanitizeVisualReport(visualReport),
       ...(instagramVideo ? {mediaPlaybackUrl, verifiedPost, audioRecoveryStatus:recoveredAudioStatus||"unavailable"} : {}),
       analysisMode: transcript ? "video_audio" : "video_visual",

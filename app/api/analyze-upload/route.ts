@@ -119,7 +119,7 @@ export async function POST(req: NextRequest) {
       awaitedSegments = Array.isArray(body.transcriptSegments) ? body.transcriptSegments.filter((x:any) =>
         Number.isFinite(x?.start) && Number.isFinite(x?.end) && x.end >= x.start && typeof x?.text === "string"
       ).slice(0,300).map((x:any) => ({start:x.start,end:x.end,text:x.text.slice(0,350)})) : [];
-      visualContext = visualEvidenceForAnalysis(body.visualPayload, Array.isArray(body.transcriptSegments) ? body.transcriptSegments : []);
+      visualContext = visualEvidenceForAnalysis(body.visualPayload, Array.isArray(body.transcriptSegments) ? body.transcriptSegments : [],/^(?:instagram(?:reels?)?|ig|tiktok(?:ads)?|youtube(?:shorts?)?|yt(?:shorts?)?|meta(?:ads(?:library)?)?|facebook(?:ads|reels?)?|fb)$/i.test(jsonText(body.platform,"TikTok").replace(/[\s_-]+/g,"")));
       visualAnalysisAvailable = !!visualContext;
       platform = jsonText(body.platform, "TikTok");
       product =
@@ -235,6 +235,7 @@ export async function POST(req: NextRequest) {
     const { analysis: result, qualityReview } = await reviewCreativeAnalysis({
       openai,
       analysis: firstResult,
+      networkReview: /^(?:instagram(?:reels?)?|ig|tiktok(?:ads)?|youtube(?:shorts?)?|yt(?:shorts?)?|meta(?:ads(?:library)?)?|facebook(?:ads|reels?)?|fb)$/i.test(platform.replace(/[\s_-]+/g,"")),
       transcript,
       visualContext,
       transcriptSegments: awaitedSegments,
@@ -246,6 +247,7 @@ export async function POST(req: NextRequest) {
       platform,
       language: normalizeOutputLanguage(language),
       ...result,
+      ...(/^(?:instagram(?:reels?)?|ig|tiktok(?:ads)?|youtube(?:shorts?)?|yt(?:shorts?)?|meta(?:ads(?:library)?)?|facebook(?:ads|reels?)?|fb)$/i.test(platform.replace(/[\s_-]+/g,"")) && !result.networkReading ? {creativeType:"",networkReading:{profile:"",cards:[]}} : {}),
       qualityReview,
       transcript,
     });

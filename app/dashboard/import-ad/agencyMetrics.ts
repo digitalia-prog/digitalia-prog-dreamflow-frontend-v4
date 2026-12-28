@@ -151,7 +151,7 @@ export function agency(r:AnalysisResult){
    if(quote)pair("À "+at(quote)+", le dialogue cite une source. Cette mention seule ne confirme pas le récit.","Après vérification, comparer la citation orale seule à la même citation accompagnée de la référence à l’écran. Mesurer la compréhension de ce que la source confirme réellement.");
  }
  const firstLine=lead?"Accroche · "+at(first)+" — « "+lead[0]+" »":unclearVoice?"Première phrase incertaine. "+(tutorial?"Ouverture sur une commande du menu — « "+task+" ».":"Réécouter le début.") :!opening?"Aucune parole horodatée avant 3 s.":!usable?"Passage douteux dès l’ouverture. Réécouter avant citation.":(complete?"Première phrase":"Début transcrit, fin de phrase incertaine")+" · "+clock(first.start)+" — « "+sentence+" »";
- const screen=frames.map(f=>({at:f.timestampSeconds,t:clean(f.observation).match(/(?:texte|titre|sous.titre|écrit|mention|inscription|affiche)[^«"“]{0,80}?[«"“]([^»"”]+)[»"”]/i)?.[1]?.trim()||clean(f.observation).match(/(?:texte|titre|inscription|sous.titres?)(?:\s+[^:]{1,60}?:|\s*:)?\s+['‘](.+?)['’](?=[.,;!?]|\s|$)/i)?.[1]})).filter(x=>x.t&&!suspect(x.t));
+ const screen=frames.map(f=>({at:f.timestampSeconds,t:clean(f.observation).match(/(?:surimpression|incrustation|texte|titre|sous.titre|écrit|mention|inscription|affiche)[^«"“]{0,80}?[«"“]([^»"”]+)[»"”]/i)?.[1]?.trim()||clean(f.observation).match(/(?:texte|titre|inscription|sous.titres?)(?:\s+[^:]{1,60}?:|\s*:)?\s+['‘](.+?)['’](?=[.,;!?]|\s|$)/i)?.[1]})).filter(x=>x.t&&!suspect(x.t));
  const early=screen.find(x=>x.at<3);
  const visual=initial&&menuText?"Libellé visible dès "+clock(initial.timestampSeconds)+" — « "+(task||menuText)+" ».":early?"Premier texte relevé à "+clock(early.at)+" — « "+early.t+" »":"Texte à l’écran non confirmé avant 3 s.";
  const pov=early&&/^pov\s*[:–-]/i.test(early.t||"");
@@ -228,6 +228,18 @@ export function agency(r:AnalysisResult){
  const conversation=frames.some(f=>/conversation|deux personnes|intervenants|discussion|dialogue|split.screen/i.test(f.observation));
  const humour=frames.some(f=>/humour|humoristique|rire|\brit\b/i.test(f.observation));
  const kind=offerSignal?"Offre possible, diffusion payante non confirmée.":conversation&&!cta&&!r.advertiserSignal?"Conversation"+(humour?" à tonalité humoristique":"")+" qui ressemble à un contenu organique.":"Nature publicitaire non établie.";
+ const adaptive=r.networkReading;
+ if(adaptive){
+   const cards=(r.qualityReview?.status==="reviewed"&&Array.isArray(adaptive.cards)?adaptive.cards:[]).filter(p=>{
+     if(!p||typeof p.claim!=="string"||!r.whyItWorks?.includes(p.claim)||suspect(p.claim)||typeof p.test!=="string")return false;
+     const refs=Array.from(p.claim.matchAll(/\n\[Source : (Audio|Capture IA) (\d{2,}:[0-5]\d) — « ([\s\S]*?) »\](?=\n\[Source : |$)/gu));
+     return refs.length>0&&refs.length===p.claim.split("[Source : ").length-1&&refs.every(m=>m[1]==="Audio"?speech.some(s=>clock(s.start)===m[2]&&clean(s.text)===clean(m[3])):frames.some(f=>clock(f.timestampSeconds)===m[2]&&clean(f.observation)===clean(m[3])));
+   }).slice(0,3);
+   const title=cards.length&&cards.length===adaptive.cards.length&&clean(adaptive.profile)||"Format à confirmer";
+   const decision=cards.length?title+" · "+cards[0].claim.split("[Source")[0].trim():title+" · Aucun procédé suffisamment étayé pour orienter le montage.";
+   if(!cards.length)notes.push("Lecture contextuelle non validée. Consulter les observations horodatées.");
+   return {earned:[] as string[],attributed:!!attributed.length,tutorial:false,verdict:decision,insights:cards.map(p=>p.claim),tests:cards.map(p=>suspect(p.test)||(!cta&&ctaTopic.test(p.test))?"":p.test),claims,rhythm,notes,cta,ctaLine,firstLine,visual,fixes:[],weaknesses:[],hasData:true};
+ }
  const verdict=contrast&&!offerSignal&&!cta&&!r.advertiserSignal?"Sketch probable. Tester le délai entre le revenu rêvé et la révélation du budget zéro. Aucune offre confirmée.":(tutorial?"Tutoriel de configuration. ":"")+kind+" "+(fixes[0]?.action|| (usable?"Comparer la compréhension du début à 3 s.":early?"Vérifier l’accord entre le titre et la voix.":"Vérifier l’ouverture sur la vidéo avant de conclure."));
  return {earned,attributed:!!attributed.length,tutorial,verdict,insights,tests,claims,rhythm,notes,cta,ctaLine,firstLine,visual,fixes,weaknesses,hasData:!!peak||!!sources.length||!!frames.length};
 }
@@ -241,6 +253,7 @@ export function checkInstagram(r:AnalysisResult, advertiserSignal=false):Analysi
  const relevant=(s:string)=>!unsupported(s)&&!doubtful.test(s)&&!cutTopic.test(s)&&(!ctaTopic.test(s)||!!c&&norm(s).includes(norm(c.text)));
  const commercial=advertiserSignal||!!c||!!r.sourceEvidence?.descriptionCtas?.length||b.verdict.includes("Offre possible");
  const candidates=d?.tests?.filter(t=>{
+   if(r.networkReading && !t.verifiedEvidence)return false;
    const text=[t.variant,t.change,t.hypothesis,t.whatToObserve].join(" ");
    if(!commercial&&/\b(?:offre|produit|achat|conversion|tarif|vente)\b|service proposé/i.test(text))return false;
    if(doubtful.test(t.verifiedEvidence?.excerpt||"")||doubtful.test(text)||cutTopic.test(text))return false;
@@ -270,7 +283,7 @@ export function checkInstagram(r:AnalysisResult, advertiserSignal=false):Analysi
    hook:b.firstLine,visualHook:{observation:b.visual},
    pacing:{observation:b.rhythm},
    ctaAnalysis:c?{status:"explicit",text:c.text,timecode:c.at,evidenceSource:c.src}:{status:"unknown",evidenceSource:"none"},
-   review191g:true,reviewFlags:notes,
+   review191k:true,reviewFlags:notes,
    strengths:Array.from(new Set([...b.earned,...(b.tutorial?[b.insights[0]]:[]),...(safe(r.strengths)||[])])),weaknesses:[...b.weaknesses,...anchored.map(x=>x.diagnosis)],recreateIdeas:safe(r.recreateIdeas),
    priorityFixes:priorities,
    qualityReview:r.qualityReview?{...r.qualityReview,notes:safe(r.qualityReview.notes),anchors:r.qualityReview.anchors?.filter(a=>matched(a.source,a.timecode,a.excerpt)&&supported(a.claim,a.excerpt)&&relevant(a.claim))}:r.qualityReview,

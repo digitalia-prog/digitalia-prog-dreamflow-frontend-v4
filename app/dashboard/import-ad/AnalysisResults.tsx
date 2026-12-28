@@ -5,7 +5,7 @@ import CreativeVideoEvidence, { diagnosticSource } from "@/components/CreativeVi
 
 
 export type AnalysisResult = {
-  advertiserSignal?:boolean; review191g?:boolean; reviewFlags?:string[];
+  advertiserSignal?:boolean; review191k?:boolean; networkReading?:{profile:string;cards:Array<{claim:string;test:string}>}; reviewFlags?:string[];
   diagnosticV15?: {
     objective?: string;
     synopsis?: string;
@@ -170,8 +170,11 @@ export default function AnalysisResults({
   sourcePlatform, videoName,
 }: Props) {
 
-  const result=sourcePlatform?.toLowerCase()==="instagram" && rawResult.analysisMode!=="image" && !rawResult.review191g ? checkInstagram(rawResult,!!capturedCta) : rawResult;
-  const brief = sourcePlatform?.toLowerCase() === "instagram" && result.analysisMode !== "image" ? agency(result) : null;
+  const sourceKey=String(sourcePlatform||"").toLowerCase().replace(/[\s_-]+/g,"");
+  const channel=/^(?:instagram(?:reels?)?|ig)$/.test(sourceKey)?"Instagram":/^tiktok(?:ads)?$/.test(sourceKey)?"TikTok":/^(?:youtube|yt)(?:shorts?)?$/.test(sourceKey)?"YouTube":/^(?:meta(?:ads(?:library)?)?|facebook(?:ads|reels?)?|fb)$/.test(sourceKey)?"Meta / Facebook":"";
+  const enabled=!!channel && (!!rawResult.networkReading || channel==="Instagram");
+  const result=enabled && rawResult.analysisMode!=="image" && !rawResult.review191k ? checkInstagram(rawResult,!!capturedCta) : rawResult;
+  const brief = enabled && result.analysisMode !== "image" ? agency(result) : null;
   const showBrief = !!brief?.hasData;
   const detail = <>
       <div className="grid min-w-0 items-start gap-5 lg:grid-cols-1">
@@ -549,7 +552,7 @@ export default function AnalysisResults({
   </>;
   return (
     <section className="mt-8 space-y-6">
-      {brief?.hasData && <AgencyBrief b={brief} src={videoSrc}/>}
+      {brief?.hasData && <AgencyBrief channel={channel} b={brief} src={videoSrc}/>}
           {result.analysisMode !== "image" && <CreativeVideoEvidence sourcePlatform={sourcePlatform} videoName={videoName} result={result} videoSrc={videoSrc} youtubeVideoId={youtubeVideoId} onPlayerReady={onPlayerReady}/>}
       {showBrief ? <details open className="space-y-5">
         <summary className="cursor-pointer rounded-xl border border-white/15 p-4 text-white">Diagnostic détaillé, transcription et sources</summary>

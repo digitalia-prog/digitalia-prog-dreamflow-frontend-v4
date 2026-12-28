@@ -21,6 +21,10 @@ export async function POST(request: Request) {
     if (!body || (body.kind !== "video" && body.kind !== "audio")) {
       return NextResponse.json({ error: "Type de fichier invalide." }, { status: 400 });
     }
+    const normalize = body.kind === "video" && body.normalize === true;
+    if (normalize && process.env.NEXT_PUBLIC_UGC_DIRECT_CAPTURE_PRODUCTION !== "1") {
+      return NextResponse.json({ error: "Capture directe temporairement indisponible." }, { status: 503 });
+    }
     if (!process.env.UGC_WORKER_SECRET || process.env.UGC_WORKER_SECRET.length < 64 ||
         !process.env.UPSTASH_REDIS_REST_URL || !process.env.UPSTASH_REDIS_REST_TOKEN) {
       return NextResponse.json({ error: "Service vidéo temporairement indisponible." }, { status: 503 });
@@ -38,7 +42,8 @@ export async function POST(request: Request) {
     }
     const transcription = await issue("/upload-transcribe");
     const visual = body.kind === "video" ? await issue("/visual-analyze-upload") : null;
-    return NextResponse.json({ transcription, visual }, { headers: { "Cache-Control": "no-store" } });
+    const normalization = normalize ? await issue("/normalize-capture") : null;
+    return NextResponse.json({ transcription, visual, normalization }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     console.error("[WORKER_TICKET_UNAVAILABLE]");
     return NextResponse.json({ error: "Autorisation vidéo temporairement indisponible." }, { status: 503 });

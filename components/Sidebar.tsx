@@ -145,7 +145,7 @@ function DesktopLink({
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
-      className={`group relative flex items-center gap-3 rounded-2xl px-3.5 py-2 text-sm font-medium transition-all duration-200 ${
+      className={`group relative flex items-center gap-3 rounded-2xl px-3.5 py-[clamp(2px,calc(2vh_-_10px),8px)] text-sm font-medium transition-all duration-200 ${
         active
           ? "bg-white/[0.09] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.07)]"
           : "text-white/80 hover:bg-white/[0.045] hover:text-white/90"
@@ -153,7 +153,7 @@ function DesktopLink({
     >
       {active && <span className="absolute left-0 h-6 w-[3px] rounded-r-full"
         style={{ backgroundColor: iconColors[item.icon] }} />}
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+      <span className="flex size-[clamp(30px,5vh,36px)] shrink-0 items-center justify-center rounded-xl"
         style={{ backgroundColor: iconColors[item.icon] + (active ? "30" : "19") }}>
         <NavIcon name={item.icon} />
       </span>
@@ -175,8 +175,8 @@ export default function Sidebar({ userEmail = "" }: { userEmail?: string }) {
 
   return (
     <>
-      <aside className="sticky top-0 hidden h-screen w-[272px] shrink-0 border-r border-white/[0.07] bg-[#09090f]/95 px-4 py-5 backdrop-blur-xl lg:flex lg:flex-col">
-        <Link href="/dashboard/overview" className="mb-7 flex items-center gap-3 px-2">
+      <aside className="sticky top-0 hidden h-screen w-[272px] shrink-0 border-r border-white/[0.07] bg-[#09090f]/95 px-4 py-2 [@media(min-height:900px)]:py-5 backdrop-blur-xl lg:flex lg:flex-col">
+        <Link href="/dashboard/overview" className="mb-2 [@media(min-height:900px)]:mb-6 flex items-center gap-3 px-2">
           <span className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-violet-500 via-purple-600 to-fuchsia-600 shadow-[0_10px_35px_rgba(124,58,237,0.32)]">
             <span className="absolute inset-[1px] rounded-[15px] bg-white/[0.08]" />
             <span className="relative text-sm font-black tracking-tight text-white">UG</span>
@@ -194,53 +194,53 @@ export default function Sidebar({ userEmail = "" }: { userEmail?: string }) {
 
         <Link
           href="/dashboard/analyze-upload"
-          className="mb-6 flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-3.5 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(109,40,217,0.24)] transition hover:-translate-y-0.5 hover:from-violet-500 hover:to-fuchsia-500"
+          className="mb-2 [@media(min-height:900px)]:mb-5 flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-2.5 [@media(min-height:900px)]:py-3.5 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(109,40,217,0.24)] transition hover:-translate-y-0.5 hover:from-violet-500 hover:to-fuchsia-500"
         >
           <NavIcon name="sparkles" monochrome className="h-[17px] w-[17px]" />
           Nouvelle analyse
         </Link>
 
-        <div className="flex-1 overflow-y-auto pr-1">
-          <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.19em] text-white/55">
+        <div className="min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-width:thin]">
+          <p className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-[0.19em] text-white/55">
             Intelligence
           </p>
 
-          <nav className="space-y-1">
+          <nav className="space-y-0.5">
             {primaryLinks.map((item) => (
               <DesktopLink key={item.href} item={item} pathname={pathname} />
             ))}
           </nav>
 
-          <div className="my-5 h-px bg-gradient-to-r from-transparent via-white/[0.08] to-transparent" />
+          <div className="my-1.5 [@media(min-height:800px)]:my-3 h-px bg-gradient-to-r from-transparent via-white/[0.08] to-transparent" />
 
-          <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.19em] text-white/55">
+          <p className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-[0.19em] text-white/55">
             Workspace
           </p>
 
-          <nav className="space-y-1">
+          <nav className="space-y-0.5">
             {workspaceLinks.map((item) => (
               <DesktopLink key={item.href} item={item} pathname={pathname} />
             ))}
           </nav>
         </div>
 
-        <div className="mt-5 border-t border-white/[0.07] pt-4">
+        <div className="mt-1.5 border-t border-white/[0.07] pt-1.5">
           <DesktopLink item={settingsLink} pathname={pathname} />
 
-          <div className="mt-3 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3.5">
+          <div className="mt-1 rounded-2xl border border-white/[0.07] bg-white/[0.025] px-3 py-1.5">
             <p className="truncate text-[11px] text-white/45">
               {userEmail || "Compte UGC Growth"}
             </p>
             <button
               type="button"
               onClick={signOut}
-              className="mt-2 text-[11px] font-semibold text-violet-300/75 transition hover:text-violet-200"
+              className="mt-0.5 block text-[11px] font-semibold text-violet-300/75 transition hover:text-violet-200"
             >
               Se déconnecter
             </button>
           </div>
 
-          <div className="mt-3 rounded-2xl border border-violet-400/10 bg-gradient-to-br from-violet-500/[0.08] to-fuchsia-500/[0.03] p-3.5">
+          <div className="mt-3 hidden [@media(min-height:1000px)]:block rounded-2xl border border-violet-400/10 bg-gradient-to-br from-violet-500/[0.08] to-fuchsia-500/[0.03] p-3.5">
             <div className="flex items-center gap-2 text-xs font-medium text-white/65">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_9px_rgba(52,211,153,0.75)]" />
               Intelligence Engine

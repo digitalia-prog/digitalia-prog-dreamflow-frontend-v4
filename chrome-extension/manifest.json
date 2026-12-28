@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "UGC Growth · Test 12",
-  "version": "0.1.12",
+  "name": "UGC Growth",
+  "version": "0.1.13",
   "description": "Analysez une publicité avec UGC Growth depuis les bibliothèques publicitaires.",
   "permissions": [
     "activeTab",
@@ -14,7 +14,6 @@
     "https://www.facebook.com/ads/library/*",
     "https://ads.tiktok.com/business/creativecenter/*",
     "https://www.youtube.com/*",
-    "http://localhost:3000/*",
     "https://ugcgrowth.io/*",
     "https://ads.tiktok.com/creativecenter/*",
     "https://ads.tiktok.com/*",
@@ -73,7 +72,7 @@
     },
     {
       "matches": [
-        "http://localhost:3000/dashboard/import-ad*"
+        "https://ugcgrowth.io/dashboard/import-ad*"
       ],
       "js": [
         "capture-receiver.js"

@@ -164,7 +164,7 @@ setMounted(true);
   const [message, setMessage] = useState("");
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
   const [forceVideo, setForceVideo] = useState(false);
-  // UGC_LOCAL_INSTAGRAM_IMPORT_V190 — test localhost only.
+  // UGC_LOCAL_INSTAGRAM_IMPORT_V190 — preserve local tests and gated direct capture.
   const [localMedia, setLocalMedia] = useState<{file: File; capture: boolean} | null>(null);
   const [localPreview, setLocalPreview] = useState("");
   const [directRawFile, setDirectRawFile] = useState<File | null>(null);
@@ -247,9 +247,26 @@ setMounted(true);
   const creativeIsImage = ad?.creativeType === "image" ||
     (!isVideoCreative && Boolean(creativeUrl && isImageUrl(creativeUrl)));
 
+  const statusEnglish = typeof navigator !== "undefined" && !navigator.language.toLowerCase().startsWith("fr");
   const youtubeCapture = platform === "youtube" && Boolean(directCaptureToken) && Boolean(youtubeVideoId);
-  const localVideoImport = (platform === "instagram" || youtubeCapture) && !creativeIsImage &&
-    typeof window !== "undefined" && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+  const localHost = typeof window !== "undefined" && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
+  const productionDirect = typeof window !== "undefined" &&
+    window.location.origin === "https://ugcgrowth.io" &&
+    process.env.NEXT_PUBLIC_UGC_DIRECT_CAPTURE_PRODUCTION === "1" &&
+    Boolean(directCaptureToken);
+  const localVideoImport = (platform === "instagram" || youtubeCapture) && !creativeIsImage && (localHost || productionDirect);
+
+  useEffect(() => {
+    if (!directCaptureToken) return;
+    function onTransferError(event: Event) {
+      const detail = (event as CustomEvent<{token?: string; message?: string}>).detail;
+      if (detail?.token !== directCaptureToken) return;
+      setStatus("error");
+      setMessage(detail?.message ? "Transfert interrompu : " + detail.message : "Transfert interrompu. Relancez la capture depuis la vidéo.");
+    }
+    window.addEventListener("ugc-direct-transfer-error", onTransferError);
+    return () => window.removeEventListener("ugc-direct-transfer-error", onTransferError);
+  }, [directCaptureToken]);
 
   function selectLocalMedia(media: {file: File; capture: boolean} | null) {
     setLocalMedia(media);
@@ -261,7 +278,28 @@ setMounted(true);
     setMessage(media ? "Fichier prêt. Vérifiez le lecteur, puis lancez l’analyse." : "Préparez un fichier vidéo autorisé.");
   }
 
-  async function analyzeLocalVideo(mediaOverride?: {file: File; capture: boolean}) {
+  function configuredWorker() {
+    const worker = process.env.NEXT_PUBLIC_VIDEO_WORKER_URL;
+    if (worker !== "https://ugc-growth-video-worker-staging-v190.up.railway.app")
+      throw new Error("Service vidéo non configuré. Contactez UGC Growth.");
+    return worker;
+  }
+
+  type VideoTickets = { transcription: string; visual: string; normalization?: string };
+
+  async function requestVideoTickets(normalize = false): Promise<VideoTickets> {
+    const response = await fetch("/api/worker-ticket", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({kind:"video", normalize}),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || typeof data?.transcription !== "string" ||
+        typeof data?.visual !== "string" || (normalize && typeof data?.normalization !== "string"))
+      throw new Error(data?.error || "Autorisation vidéo indisponible.");
+    return data;
+  }
+
+  async function analyzeLocalVideo(mediaOverride?: {file: File; capture: boolean}, issuedTickets?: VideoTickets) {
     const media = mediaOverride || localMedia;
     if (!ad || !media) { setMessage("Préparez la capture ou choisissez le fichier original autorisé."); return; }
     if (status === "analyzing" && !mediaOverride) return;
@@ -283,12 +321,8 @@ setMounted(true);
       return data;
     }
     try {
-      const worker = process.env.NEXT_PUBLIC_VIDEO_WORKER_URL;
-      if (worker !== "https://ugc-growth-video-worker-staging-v190.up.railway.app") throw new Error("Configurez le worker staging avant la compilation.");
-      const tickets = await readJson(await fetch("/api/worker-ticket", {
-        method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({kind:"video"})
-      }), "Autorisation worker");
-      if (typeof tickets.transcription !== "string" || typeof tickets.visual !== "string") throw new Error("Tickets de traitement indisponibles.");
+      const worker = configuredWorker();
+      const tickets = issuedTickets || await requestVideoTickets();
       const audioForm = new FormData(); audioForm.append("file", file);
       let transcript = "";
       let transcriptSegments: Array<{start:number;end:number;text:string}> = [];
@@ -315,7 +349,7 @@ setMounted(true);
     }
   }
 
-  // UGC_DIRECT_CAPTURE_V2 — only the localhost receiver hands over a file.
+  // UGC_DIRECT_CAPTURE_V2 — local receiver or gated production receiver.
   async function acceptDirectCapture(file: File, input: HTMLInputElement) {
     if (!localVideoImport || !directCaptureToken || directCaptureStarted.current || status === "analyzing") return;
     directCaptureStarted.current = true;
@@ -326,22 +360,26 @@ setMounted(true);
       if (!file.size || file.size > 90 * 1024 * 1024 || file.type !== "video/webm") throw new Error("Capture directe invalide.");
       setDirectRawFile(file);
       input.dataset.captureReceived = directCaptureToken;
-      const response = await fetch("/api/local-capture-normalize", {
-        method:"POST", headers:{"Content-Type":"video/webm"}, body:file, signal:AbortSignal.timeout(120000),
+      const tickets = productionDirect ? await requestVideoTickets(true) : undefined;
+      const normalizeUrl = productionDirect ? configuredWorker() + "/normalize-capture" : "/api/local-capture-normalize";
+      const normalizeHeaders: Record<string, string> = {"Content-Type":"video/webm"};
+      if (tickets?.normalization) normalizeHeaders["X-UGC-Upload-Ticket"] = tickets.normalization;
+      const response = await fetch(normalizeUrl, {
+        method:"POST", headers:normalizeHeaders, body:file, signal:AbortSignal.timeout(150000),
       });
       if (!response.ok) {
         const detail = await response.json().catch(() => null);
-        throw new Error(detail?.error || `Normalisation HTTP ${response.status}`);
+        throw new Error(detail?.error || detail?.detail || `Normalisation HTTP ${response.status}`);
       }
       const duration = Number(response.headers.get("X-UGC-Duration"));
       const peakHeader = response.headers.get("X-UGC-Audio-Peak");
       const peak = Number(peakHeader);
       const blob = await response.blob();
-      if (!Number.isFinite(duration) || duration <= 0 || peakHeader === null || !Number.isFinite(peak) || peak <= -70 || !blob.size || blob.size > 90 * 1024 * 1024) throw new Error("Signal audio ou durée non validés. Aucun envoi au moteur.");
+      if (!Number.isFinite(duration) || duration <= 0 || duration > 185 || peakHeader === null || !Number.isFinite(peak) || peak <= -70 || peak > 0 || !blob.size || blob.size > 90 * 1024 * 1024) throw new Error("Signal audio ou durée non validés. Aucun envoi au moteur.");
       const prepared = new File([blob], file.name.replace(/\.webm$/, "-normalisee.webm"), {type:"video/webm"});
       const media = {file:prepared,capture:true};
       selectLocalMedia(media);
-      await analyzeLocalVideo(media);
+      await analyzeLocalVideo(media, tickets);
     } catch (error) {
       setStatus("error");
       setMessage(error instanceof Error ? error.message : "Préparation directe impossible.");
@@ -349,6 +387,10 @@ setMounted(true);
   }
 
   async function startAnalysis() {
+    if (directCaptureToken && !localVideoImport) {
+      setStatus("error"); setMessage("Capture directe indisponible sur cet environnement. Utilisez l’import de fichier autorisé.");
+      return;
+    }
     if (localVideoImport) { await analyzeLocalVideo(); return; }
     if (!ad) {
       setStatus("error");
@@ -459,8 +501,16 @@ setMounted(true);
     }
 
     setStatus("ready");
+    if (directCaptureToken && !localVideoImport) {
+      setStatus("error"); setMessage("Capture directe indisponible sur cet environnement. Utilisez l’import de fichier autorisé.");
+      return;
+    }
     if (localVideoImport) {
       selectLocalMedia(null);
+      if (directCaptureToken) {
+        setStatus("preparing");
+        setMessage("Transfert de votre vidéo. Gardez cette page ouverte.");
+      }
       return;
     }
 
@@ -539,6 +589,31 @@ if (!ad) {
         <p className="mt-1 text-xs text-white/55">Appliquée à la prochaine analyse / Applied to the next analysis.</p>
       </header>
 
+      {(status === "analyzing" || status === "success" || status === "error" || (directCaptureToken && status === "preparing")) && (
+        <div role="status" aria-live="polite" className={`mb-6 flex items-start gap-4 rounded-2xl border border-violet-500/25 bg-[#15131f] p-5 text-white shadow-lg ${(status === "preparing" || status === "analyzing") ? "sticky top-4 z-40" : ""}`}>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 via-purple-600 to-fuchsia-600 text-sm font-black text-white">UG</span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">{
+              status === "preparing" ? (statusEnglish ? "UGC Growth is receiving your video" : "UGC Growth reçoit votre vidéo") :
+              status === "analyzing" ? (isVideoCreative ? (statusEnglish ? "UGC Growth is analyzing your video" : "UGC Growth analyse votre vidéo") : (statusEnglish ? "UGC Growth is analyzing your content" : "UGC Growth analyse votre contenu")) :
+              status === "success" ? (analysisResult?.analysisMode === "metadata_only" ? (statusEnglish ? "Partial text analysis ready" : "Analyse textuelle partielle prête") : (statusEnglish ? "Your analysis is ready!" : "Votre analyse est prête !")) :
+              (statusEnglish ? "Analysis interrupted" : "Analyse interrompue")
+            }</p>
+            <p className="mt-1 text-sm leading-6 text-white/75">{
+              status === "preparing" || status === "analyzing"
+                ? (statusEnglish ? "Please wait and keep this page open. There is no need to click again." : "Veuillez patienter et garder cette page ouverte. Inutile de cliquer à nouveau.")
+                : status === "success" ? (statusEnglish ? "Your results are available below." : "Vous pouvez consulter vos résultats ci-dessous.")
+                : (message || (statusEnglish ? "Retry the capture or upload an authorized video file." : "Relancez la capture depuis la vidéo ou importez son fichier autorisé."))
+            }</p>
+            {status === "error" && !localMedia && directCaptureToken && (
+              <a className="mt-2 inline-block text-sm font-medium text-violet-300 underline" href="/dashboard/analyze-upload?mode=video">{statusEnglish ? "Upload an authorized file" : "Importer un fichier autorisé"}</a>
+            )}
+          </div>
+          {(status === "preparing" || status === "analyzing") && (
+            <span aria-hidden="true" className="mt-1 h-6 w-6 shrink-0 animate-spin rounded-full border-2 border-violet-400 border-t-transparent" />
+          )}
+        </div>
+      )}
       <section className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
         <div className="rounded-3xl border border-white/10 bg-[#151526] p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -715,7 +790,7 @@ if (!ad) {
                   <LocalAuthorizedTabCapture disabled={status === "analyzing"} onStart={() => selectLocalMedia(null)} onFile={(file) => selectLocalMedia({file,capture:true})}/>
                 </details>}
                 <label className="block text-sm text-white/75">Ou sélectionner le fichier vidéo original autorisé
-                 <input type="file" accept="video/mp4,video/webm,video/quicktime,video/mpeg,.m4v" disabled={status === "analyzing"} className="mt-2 block w-full text-xs" onChange={e => {const file=e.target.files?.[0]; if(file) selectLocalMedia({file,capture:false}); e.target.value="";}}/>
+                 <input type="file" accept="video/mp4,video/webm,video/quicktime,video/mpeg,.m4v" disabled={status === "analyzing" || (Boolean(directCaptureToken) && status === "preparing")} className="mt-2 block w-full text-xs" onChange={e => {const file=e.target.files?.[0]; if(file) selectLocalMedia({file,capture:false}); e.target.value="";}}/>
                </label>
                {localMedia?.capture && localPreview ? <a href={localPreview} download={localMedia.file.name} className="block text-xs font-semibold text-violet-300">Télécharger la capture WebM normalisée</a> : directRawFile && directRawUrl ? <a href={directRawUrl} download={directRawFile.name} className="block text-xs font-semibold text-violet-300">Télécharger la capture WebM brute</a> : null}
                 {localMedia && <p className="text-xs text-white/65">{localMedia.file.name} · {localMedia.capture ? "Capture d’onglet : timecodes et DATA propres à la capture, pas à l’original." : "Fichier original déclaré par l’utilisateur."}</p>}
@@ -760,52 +835,6 @@ if (!ad) {
             </div>
 
             
-{(status === "analyzing" || status === "success" || status === "error") && (
-  <div
-    role="status"
-    aria-live="polite"
-    className="fixed right-4 top-20 z-[9999] w-[360px] max-w-[calc(100vw-2rem)] rounded-2xl border border-white/10 bg-[#15131f] p-5 text-white shadow-2xl"
-  >
-    <div className="flex items-center gap-3">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 via-purple-600 to-fuchsia-600 text-sm font-black text-white">
-        UG
-      </span>
-      <div>
-        <p className="font-semibold">UGC Growth</p>
-        <p className="text-xs text-white/50">
-          Creative Intelligence
-        </p>
-      </div>
-    </div>
-
-    <p className="mt-4 text-sm font-semibold">
-      {status === "analyzing"
-        ? "UGC Growth analyse votre contenu"
-        : status === "success"
-          ? analysisResult?.analysisMode === "metadata_only"
-            ? "Votre analyse textuelle est prête"
-            : "Votre analyse est prête !"
-          : "Analyse interrompue"}
-    </p>
-
-    <p className="mt-2 text-sm leading-6 text-white/70">
-      {status === "analyzing"
-        ? "Veuillez patienter et garder cette page ouverte. Inutile de cliquer à nouveau."
-        : status === "success"
-          ? "Vous pouvez maintenant consulter vos résultats."
-          : "Consultez le message d’erreur avant de réessayer."}
-    </p>
-
-    {status === "analyzing" && (
-      <div className="mt-4 flex items-center gap-3">
-        <span className="h-5 w-5 animate-spin rounded-full border-2 border-violet-400 border-t-transparent" />
-        <span className="text-xs text-violet-300">
-          Traitement en cours…
-        </span>
-      </div>
-    )}
-  </div>
-)}
 <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
               <div className="flex items-center gap-3">
                 <span
@@ -843,7 +872,7 @@ if (!ad) {
             <button
               type="button"
               onClick={() => void startAnalysis()}
-               disabled={status === "analyzing" || (localVideoImport && !localMedia)}
+               disabled={status === "analyzing" || (directCaptureToken && !localVideoImport) || (localVideoImport && !localMedia)}
                className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-gradient-to-r from-purple-600 to-fuchsia-600 px-5 py-3 text-sm font-semibold text-white transition hover:from-purple-500 hover:to-fuchsia-500 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {status === "analyzing"

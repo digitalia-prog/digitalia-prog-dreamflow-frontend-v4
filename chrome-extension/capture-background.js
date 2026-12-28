@@ -1,5 +1,5 @@
-// UGC_DIRECT_CAPTURE_V2 — localhost only, explicit toolbar gesture.
-const PAGE='capture-offscreen.html', KEY='ugcDirectSessionV2', APP='http://localhost:3000';
+// UGC_DIRECT_CAPTURE_V2 — production origin, explicit toolbar gesture.
+const PAGE='capture-offscreen.html', KEY='ugcDirectSessionV2', APP='https://ugcgrowth.io';
 let busy=false; const resetting=new Set();
 const call=(type,extra={})=>chrome.runtime.sendMessage({target:'ugc-offscreen-v2',type,...extra});
 const get=async()=> (await chrome.storage.session.get(KEY))[KEY]||null;
@@ -7,6 +7,7 @@ const put=s=>chrome.storage.session.set({[KEY]:s});
 const clear=()=>chrome.storage.session.remove(KEY);
 
 
+let openingStatus = null;
 async function badge(text,color,title){
   await chrome.action.setBadgeText({text:""});
   await chrome.action.setTitle({title});
@@ -16,24 +17,17 @@ async function badge(text,color,title){
       ugcDisplayStatus: {text,title}
     });
 
-    if(text === "REC" || text === "ERR"){
+    if((text === "REC" || text === "ERR") && !openingStatus){
       const url = chrome.runtime.getURL("status.html");
-      const windows = await chrome.windows.getAll({
-        populate:true
-      });
-      const existing = windows.find(w =>
-        w.tabs?.some(t => t.url === url)
-      );
-
-      if(!existing){
-        await chrome.windows.create({
-          url,
-          type:"popup",
-          width:370,
-          height:280,
-          focused:false
-        });
-      }
+      openingStatus = (async()=>{
+        const windows = await chrome.windows.getAll({populate:true});
+        const existing = windows.find(w => w.tabs?.some(t => t.url === url));
+        if(!existing){
+          await chrome.windows.create({
+            url, type:"popup", width:370, height:280, focused:false
+          });
+        }
+      })().catch(e=>console.warn("[UGC Status]",e)).finally(()=>{openingStatus=null;});
     }
   } catch(e){
     console.warn("[UGC Status]",e);
@@ -184,7 +178,7 @@ async function handle(m,sender){
   if(!Number.isInteger(m.offset)||m.offset<0||m.offset>=s.size||m.offset%(256*1024)!==0)throw Error('Fragment invalide.');
   return await call('chunk',{token:s.token,offset:m.offset});
  }
- if(m.type==='received'&&fromDest&&s.phase==='transfer'){await call('release',{token:s.token});await clear();await badge('OK','#15803d','UGC Growth analyse votre vidéo. Veuillez patienter et garder la page ouverte.');return {ok:true};}
+ if(m.type==='received'&&fromDest&&s.phase==='transfer'){await call('release',{token:s.token});await clear();await badge('OK','#15803d','Vidéo reçue par UGC Growth. Gardez la page d’analyse ouverte.');return {ok:true};}
  if(m.type==='transfer-error'&&fromDest){await reset(s,m.error||'Transfert local impossible.');return {ok:true};}
  throw Error('Message refusé : '+String(m.type).slice(0,20)+' / '+s.phase);
 }

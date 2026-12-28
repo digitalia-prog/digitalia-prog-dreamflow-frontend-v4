@@ -3,7 +3,7 @@
 
   if (location.origin !== 'https://www.youtube.com' || window !== window.top || globalThis.ugcYT012) return;
   const VERSION = "0.1.12";
-  const APP_URL = "http://localhost:3000";
+  const APP_URL = "https://ugcgrowth.io";
   const BUTTON_ID = "ugc-growth-youtube-button";
   const WRAPPER_ID = "ugc-growth-youtube-wrapper";
 

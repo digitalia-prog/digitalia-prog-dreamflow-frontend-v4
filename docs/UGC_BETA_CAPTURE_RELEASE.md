@@ -9,7 +9,7 @@
 - Confirm the existing Vercel environment configuration matches the worker origin:
   NEXT_PUBLIC_VIDEO_WORKER_URL=https://ugc-growth-video-worker-staging-v190.up.railway.app
 - Only after worker validation, enable NEXT_PUBLIC_UGC_DIRECT_CAPTURE_PRODUCTION=1 for the frontend deployment. Until then direct capture on ugcgrowth.io fails closed. Rebuild the frontend after any public environment variable changes.
-- The production extension 0.1.13 targets https://ugcgrowth.io. Keep the existing local test extension separately; do not distribute the production extension until direct capture is verified.
+- The production extension 0.1.14 targets https://www.ugcgrowth.io. Keep the existing local test extension separately; do not distribute the production extension until direct capture is verified.
 
 ## Acceptance checks
 
@@ -20,3 +20,5 @@
 - Meta and TikTok use the existing import flow (not the direct tab-capture implementation); independently test source verification and partial-result labels.
 - Agency report and colored responsive sidebar; favicon; confirm actual deployment status and test sign-in and analysis with a beta account.
 - Preserve the previous deployment and the backup/ugc-travail-complet-20261228-222033 branch for rollback.
+
+Note: production accepts both exact UGC Growth HTTPS origins; the extension opens the canonical www host to avoid redirects during capture transfer.

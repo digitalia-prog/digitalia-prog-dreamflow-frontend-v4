@@ -251,7 +251,7 @@ setMounted(true);
   const youtubeCapture = platform === "youtube" && Boolean(directCaptureToken) && Boolean(youtubeVideoId);
   const localHost = typeof window !== "undefined" && ["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
   const productionDirect = typeof window !== "undefined" &&
-    window.location.origin === "https://ugcgrowth.io" &&
+    ["https://ugcgrowth.io", "https://www.ugcgrowth.io"].includes(window.location.origin) &&
     process.env.NEXT_PUBLIC_UGC_DIRECT_CAPTURE_PRODUCTION === "1" &&
     Boolean(directCaptureToken);
   const localVideoImport = (platform === "instagram" || youtubeCapture) && !creativeIsImage && (localHost || productionDirect);

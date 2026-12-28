@@ -2,7 +2,7 @@
   "use strict";
 
   const VERSION = "instagram-v190-caption-integrity";
-  const APP_URL = "https://ugcgrowth.io";
+  const APP_URL = "https://www.ugcgrowth.io";
   const BUTTON_ID = "ugc-growth-instagram-button";
   const WRAPPER_ID = "ugc-growth-instagram-wrapper";
 

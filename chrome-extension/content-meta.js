@@ -2,7 +2,7 @@
   "use strict";
 
   const VERSION = "meta-v190-source-integrity";
-  const APP_URL = "https://ugcgrowth.io";
+  const APP_URL = "https://www.ugcgrowth.io";
   const DYNAMIC_CONTAINER_SELECTOR =
     '[data-testid="ad-library-dynamic-content-container"]';
   const BUTTON_CLASS = "ugc-growth-analyze-button";

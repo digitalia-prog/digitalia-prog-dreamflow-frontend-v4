@@ -1,5 +1,5 @@
 // UGC_DIRECT_CAPTURE_V2 — production origin, explicit toolbar gesture.
-const PAGE='capture-offscreen.html', KEY='ugcDirectSessionV2', APP='https://ugcgrowth.io';
+const PAGE='capture-offscreen.html', KEY='ugcDirectSessionV2', APP='https://www.ugcgrowth.io', APP_ORIGINS=new Set([APP,'https://ugcgrowth.io']);
 let busy=false; const resetting=new Set();
 const call=(type,extra={})=>chrome.runtime.sendMessage({target:'ugc-offscreen-v2',type,...extra});
 const get=async()=> (await chrome.storage.session.get(KEY))[KEY]||null;
@@ -156,7 +156,7 @@ async function handle(m,sender){
   }
   fromSource=true;
  }
- let fromDest=false;try{const u=new URL(sender.url);fromDest=sender.id===chrome.runtime.id&&sender.frameId===0&&sender.tab?.id===s.destTab&&u.origin===APP&&u.pathname==='/dashboard/import-ad'&&u.searchParams.get('directCapture')===s.token;}catch{}
+ let fromDest=false;try{const u=new URL(sender.url);fromDest=sender.id===chrome.runtime.id&&sender.frameId===0&&sender.tab?.id===s.destTab&&APP_ORIGINS.has(u.origin)&&u.pathname==='/dashboard/import-ad'&&u.searchParams.get('directCapture')===s.token;}catch{}
  if(m.type==='ended'&&fromSource&&s.phase==='stopping')return {ok:true};
  if(m.type==='ended'&&fromSource&&s.phase==='recording'){
   s.phase='stopping';await put(s);

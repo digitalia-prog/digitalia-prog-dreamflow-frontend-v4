@@ -5,15 +5,36 @@ const call=(type,extra={})=>chrome.runtime.sendMessage({target:'ugc-offscreen-v2
 const get=async()=> (await chrome.storage.session.get(KEY))[KEY]||null;
 const put=s=>chrome.storage.session.set({[KEY]:s});
 const clear=()=>chrome.storage.session.remove(KEY);
-async function badge(text,color,title){await chrome.action.setBadgeBackgroundColor({color});await chrome.action.setBadgeText({text});await chrome.action.setTitle({title});}
+async function badge(text,color,title){await chrome.action.setBadgeBackgroundColor({color});await chrome.action.setBadgeText({text:""});await chrome.action.setTitle({title});}
 function source(url){try{const u=new URL(url);
  if(u.origin==='https://www.youtube.com'){
   const id=u.pathname==='/watch'?u.searchParams.get('v'):u.pathname.match(/^\/shorts\/([A-Za-z0-9_-]{11})\/?$/)?.[1];
   return id && /^[A-Za-z0-9_-]{11}$/.test(id)?u.origin+'/watch?v='+id:null;
  }
  return u.protocol==='https:'&&u.hostname==='www.instagram.com'&&/^\/(reels?|p|tv)\/[A-Za-z0-9_-]+\/?$/.test(u.pathname)?u.origin+u.pathname.replace(/^\/reels\//,'/reel/').replace(/\/$/,''):null;}catch{return null;}}
+async function control(id,url,message){
+  if (!url.startsWith('https://www.youtube.com/'))
+    return chrome.tabs.sendMessage(id,message,{frameId:0});
+  const target={tabId:id,frameIds:[0]};
+  const stage=message.type==='UGC_DIRECT_INSPECT_V2'?'Préparation':message.type==='UGC_DIRECT_PLAY_V2'?'Lecture':'Suivi';
+  try {
+    if(message.type==='UGC_DIRECT_INSPECT_V2'){
+      await chrome.scripting.executeScript({target,world:'ISOLATED',files:['content-youtube.js']});
+    }
+    const [frame]=await chrome.scripting.executeScript({
+      target, world:'ISOLATED',args:[message],
+      func:async m=>{
+        if(location.origin!=='https://www.youtube.com'||typeof globalThis.ugcYT012!=='function')
+          return {ok:false,error:'Lecteur YouTube déconnecté.'};
+        return await globalThis.ugcYT012(m);
+      }
+    });
+    if(!frame?.result)throw Error('Aucune réponse du lecteur.');
+    return frame.result;
+  }catch(e){throw Error('0.1.12 · '+stage+' · '+String(e.message||e));}
+}
 async function exists(){return (await chrome.runtime.getContexts({contextTypes:['OFFSCREEN_DOCUMENT'],documentUrls:[chrome.runtime.getURL(PAGE)]})).length>0;}
-async function reset(s,reason){const key=s?.token||'no-session';if(resetting.has(key))return;resetting.add(key);try{const current=await get();if(s&&current?.token!==s.token)return;if(!s&&current)return;if(s){await chrome.tabs.sendMessage(s.sourceTab,{type:'UGC_DIRECT_RELEASE_V2',token:s.token}).catch(()=>{});if(await exists())await call('cancel',{token:s.token}).catch(()=>{});}if(s&&(await get())?.token!==s.token)return;await clear();await badge('ERR','#b91c1c',String(reason).slice(0,160));}finally{resetting.delete(key);}}
+async function reset(s,reason){const key=s?.token||'no-session';if(resetting.has(key))return;resetting.add(key);try{const current=await get();if(s&&current?.token!==s.token)return;if(!s&&current)return;if(s){await control(s.sourceTab,s.url,{type:'UGC_DIRECT_RELEASE_V2',token:s.token}).catch(()=>{});if(await exists())await call('cancel',{token:s.token}).catch(()=>{});}if(s&&(await get())?.token!==s.token)return;await clear();await badge('ERR','#b91c1c',String(reason).slice(0,160));}finally{resetting.delete(key);}}
 function encode(data){const bytes=new TextEncoder().encode(JSON.stringify(data));let v='';for(let i=0;i<bytes.length;i+=8192)v+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(v);}
 chrome.action.onClicked.addListener(async tab=>{
  if(busy)return;busy=true;let s;
@@ -21,20 +42,19 @@ chrome.action.onClicked.addListener(async tab=>{
   s=await get();
   if(s){const state=await exists()?await call('state').catch(()=>null):null;if(state?.token===s.token&&state.phase!=='idle'){await reset(s,'Capture annulée par vous. Aucun nouvel envoi.');return;}await clear();s=null;}
   if(!Number.isInteger(tab.id))throw Error('Onglet indisponible.');
-  await badge('…','#6544ad','UGC Growth 0.1.10 · Vérification de la vidéo');
+  await badge('…','#6544ad','UGC Growth 0.1.12 · Vérification de la vidéo');
   const live=await chrome.tabs.get(tab.id);
   if(live.active===false)throw Error('Gardez la vidéo au premier plan.');
   if(!live.url)throw Error('Adresse inaccessible. Vérifiez l’accès de l’extension au site.');
   const url=source(live.url);
-  if(!url)throw Error('0.1.10 · Ouvrez une vidéo individuelle sur www.youtube.com/watch, /shorts/ ou Instagram.');
+  if(!url)throw Error('0.1.12 · Ouvrez une vidéo individuelle sur www.youtube.com/watch, /shorts/ ou Instagram.');
   if((tab.url && source(tab.url)!==url)||(live.pendingUrl && source(live.pendingUrl)!==url))
     throw Error('Navigation en cours. Attendez la fin du chargement.');
   const yt=url.startsWith('https://www.youtube.com/');
   const request={type:'UGC_DIRECT_INSPECT_V2'};
-  if(yt)Object.assign(request,{build:'0.1.10',videoId:new URL(url).searchParams.get('v')});
-  const meta=await chrome.tabs.sendMessage(tab.id,request,{frameId:0}).catch(()=>{throw Error('0.1.10 · Actualisez la vidéo avec ⌘R puis cliquez de nouveau.');});
-  if(yt && (meta?.error?.includes('Préparer la capture') || (meta?.ok && meta.build!=='0.1.10')))
-    throw Error('Ancien script YouTube. Fermez cet onglet et rouvrez la vidéo.');
+  if(yt)Object.assign(request,{build:'0.1.12',videoId:new URL(url).searchParams.get('v')});
+  const meta=await control(tab.id,url,request);
+  if(yt && meta?.ok && meta.build!=='0.1.12')throw Error('Version du lecteur incompatible.');
   if(!meta?.ok||source(meta.data?.sourceUrl)!==url)throw Error(meta?.error||'Vidéo non identifiée. Rechargez la page.');
   const checked=await chrome.tabs.get(tab.id);
   if(checked.active===false || source(checked.url)!==url || (checked.pendingUrl && source(checked.pendingUrl)!==url))
@@ -43,8 +63,8 @@ chrome.action.onClicked.addListener(async tab=>{
   const streamId=await chrome.tabCapture.getMediaStreamId({targetTabId:tab.id});
   s={token:crypto.randomUUID(),sourceTab:tab.id,url,data:{source:'extension',sourcePlatform:yt?'youtube':'instagram',platform:yt?'youtube':'instagram',...(yt?{title:String(meta.data.title||'').slice(0,300),excerpt:meta.data.seconds>165}:{}),sourceUrl:url,creativeType:'video',advertiserName:String(meta.data.advertiserName||'').slice(0,30),adText:String(meta.data.adText||'').slice(0,8000),capturedAt:new Date().toISOString()},phase:'recording',created:Date.now()};await put(s);
   const started=await call('start',{token:s.token,streamId});if(!started?.ok)throw Error(started?.error||'Capture indisponible.');
-  await badge('REC','#dc2626','UGC 0.1.10 — Démarrage. Clic pour annuler.');
-  const playing=await chrome.tabs.sendMessage(tab.id,{type:'UGC_DIRECT_PLAY_V2',token:s.token,url},{frameId:0});if(!playing?.ok)throw Error(playing?.error||'Lecture impossible.');
+  await badge('REC','#dc2626','UGC 0.1.12 — Démarrage. Clic pour annuler.');
+  const playing=await control(tab.id,url,{type:'UGC_DIRECT_PLAY_V2',token:s.token,url});if(!playing?.ok)throw Error(playing?.error||'Lecture impossible.');
   void watch018(s);
  }catch(e){console.error('[UGC DIRECT]',e);await reset(s,e.message||e);}
  finally{busy=false;}
@@ -57,7 +77,7 @@ async function watch018(session){
   while(await read()){
    let timeout;
    const q=await Promise.race([
-    chrome.tabs.sendMessage(session.sourceTab,{type:'UGC_STATUS_018',token},{frameId:0}),
+    control(session.sourceTab,session.url,{type:'UGC_STATUS_018',token}),
     new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('Le lecteur ne répond plus.')),3000);})
    ]).finally(()=>clearTimeout(timeout));
    if(!q?.ok||q.token!==token||source(q.url)!==session.url)throw Error(q?.error||'Actualisez la page avant la capture.');
@@ -77,13 +97,13 @@ async function watch018(session){
     return;
    }
    if(Date.now()-lastMove>9000)throw Error('Lecture bloquée à '+Math.floor(peak)+' s.');
-   await chrome.action.setTitle({title:'UGC 0.1.10 — '+Math.floor(x)+' / '+Math.ceil(d)+' s. Clic pour annuler.'});
+   await chrome.action.setTitle({title:'UGC 0.1.12 — '+Math.floor(x)+' / '+Math.ceil(d)+' s. Clic pour annuler.'});
    prev=x;
    await new Promise(resolve=>setTimeout(resolve,300));
   }
  }catch(e){
   const active=await get();
-  if(active?.token===token&&['recording','stopping'].includes(active.phase))await reset(active,'0.1.10 — '+String(e.message||e));
+  if(active?.token===token&&['recording','stopping'].includes(active.phase))await reset(active,'0.1.12 — '+String(e.message||e));
  }
 }
 async function handle(m,sender){
@@ -120,7 +140,7 @@ async function handle(m,sender){
  if(m.type==='failed'&&off){await reset(s,m.error||'Capture interrompue.');return {ok:true};}
  if(m.type==='finished'&&off&&s.phase==='stopping'){
   if(!Number.isInteger(m.size)||m.size<1||m.size>90*1024*1024)throw Error('Taille invalide.');
-  await chrome.tabs.sendMessage(s.sourceTab,{type:'UGC_DIRECT_RELEASE_V2',token:s.token}).catch(()=>{});
+  await control(s.sourceTab,s.url,{type:'UGC_DIRECT_RELEASE_V2',token:s.token}).catch(()=>{});
   s.phase='transfer';s.size=m.size;await put(s);
   const params=new URLSearchParams({source:'extension',platform:s.data.platform,payload:encode(s.data),directCapture:s.token});
   const tab=await chrome.tabs.create({url:APP+'/dashboard/import-ad?'+params.toString(),active:true});s.destTab=tab.id;await put(s);

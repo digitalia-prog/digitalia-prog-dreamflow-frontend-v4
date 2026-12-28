@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "UGC Growth",
-  "version": "0.1.10",
+  "name": "UGC Growth · Test 12",
+  "version": "0.1.12",
   "description": "Analysez une publicité avec UGC Growth depuis les bibliothèques publicitaires.",
   "permissions": [
     "activeTab",
     "storage",
     "tabCapture",
-    "offscreen"
+    "offscreen",
+    "scripting"
   ],
   "host_permissions": [
     "https://www.facebook.com/ads/library/*",
@@ -81,10 +82,22 @@
     }
   ],
   "action": {
-    "default_title": "UGC Growth 0.1.10 · Capture autorisée de l’onglet et de son audio. Recliquez pour annuler."
+    "default_title": "UGC Growth",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
   },
   "minimum_chrome_version": "116",
   "background": {
     "service_worker": "capture-background.js"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
   }
 }

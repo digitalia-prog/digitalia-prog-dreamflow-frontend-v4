@@ -22,13 +22,17 @@ async function badge(text,color,title){
       openingStatus = (async()=>{
         const windows = await chrome.windows.getAll({populate:true});
         const existing = windows.find(w => w.tabs?.some(t => t.url === url));
-        if(!existing){
+        if(existing?.id != null){
+          await chrome.windows.update(existing.id,{focused:true});
+        }else{
           await chrome.windows.create({
-            url, type:"popup", width:370, height:280, focused:false
+            url, type:"popup", width:400, height:320, focused:true
           });
         }
       })().catch(e=>console.warn("[UGC Status]",e)).finally(()=>{openingStatus=null;});
     }
+    // Avoid a late status popup stealing focus from the destination after transfer.
+    if(text==="PREP" && openingStatus)await openingStatus;
   } catch(e){
     console.warn("[UGC Status]",e);
   }
@@ -69,7 +73,7 @@ chrome.action.onClicked.addListener(async tab=>{
   s=await get();
   if(s){const state=await exists()?await call('state').catch(()=>null):null;if(state?.token===s.token&&state.phase!=='idle'){await reset(s,'Capture annulée par vous. Aucun nouvel envoi.');return;}await clear();s=null;}
   if(!Number.isInteger(tab.id))throw Error('Onglet indisponible.');
-  await badge('…','#6544ad','UGC Growth 0.1.12 · Vérification de la vidéo');
+  await badge('…','#6544ad','UGC Growth · Préparation de votre vidéo');
   const live=await chrome.tabs.get(tab.id);
   if(live.active===false)throw Error('Gardez la vidéo au premier plan.');
   if(!live.url)throw Error('Adresse inaccessible. Vérifiez l’accès de l’extension au site.');
@@ -90,8 +94,9 @@ chrome.action.onClicked.addListener(async tab=>{
   const streamId=await chrome.tabCapture.getMediaStreamId({targetTabId:tab.id});
   s={token:crypto.randomUUID(),sourceTab:tab.id,url,data:{source:'extension',sourcePlatform:yt?'youtube':'instagram',platform:yt?'youtube':'instagram',...(yt?{title:String(meta.data.title||'').slice(0,300),excerpt:meta.data.seconds>165}:{}),sourceUrl:url,creativeType:'video',advertiserName:String(meta.data.advertiserName||'').slice(0,30),adText:String(meta.data.adText||'').slice(0,8000),capturedAt:new Date().toISOString()},phase:'recording',created:Date.now()};await put(s);
   const started=await call('start',{token:s.token,streamId});if(!started?.ok)throw Error(started?.error||'Capture indisponible.');
-  await badge('REC','#dc2626','UGC 0.1.12 — Démarrage. Clic pour annuler.');
   const playing=await control(tab.id,url,{type:'UGC_DIRECT_PLAY_V2',token:s.token,url});if(!playing?.ok)throw Error(playing?.error||'Lecture impossible.');
+  // Show the separate status window only after the video has started.
+  await badge('REC','#6d28d9','UGC Growth · Préparation de votre vidéo. Veuillez patienter.');
   void watch018(s);
  }catch(e){console.error('[UGC DIRECT]',e);await reset(s,e.message||e);}
  finally{busy=false;}
@@ -124,7 +129,7 @@ async function watch018(session){
     return;
    }
    if(Date.now()-lastMove>9000)throw Error('Lecture bloquée à '+Math.floor(peak)+' s.');
-   await chrome.action.setTitle({title:'UGC 0.1.12 — '+Math.floor(x)+' / '+Math.ceil(d)+' s. Clic pour annuler.'});
+   await chrome.action.setTitle({title:'UGC Growth · '+Math.floor(x)+' / '+Math.ceil(d)+' s. Veuillez patienter.'});
    prev=x;
    await new Promise(resolve=>setTimeout(resolve,300));
   }
@@ -170,8 +175,11 @@ async function handle(m,sender){
   await control(s.sourceTab,s.url,{type:'UGC_DIRECT_RELEASE_V2',token:s.token}).catch(()=>{});
   s.phase='transfer';s.size=m.size;await put(s);
   const params=new URLSearchParams({source:'extension',platform:s.data.platform,payload:encode(s.data),directCapture:s.token});
-  const tab=await chrome.tabs.create({url:APP+'/dashboard/import-ad?'+params.toString(),active:true});s.destTab=tab.id;await put(s);
-  await badge('PREP','#6d28d9','Transfert local puis vérification audio.');return {ok:true};
+  // Keep the destination in the original browser window, never in the status popup.
+  const sourceTab=await chrome.tabs.get(s.sourceTab);
+  const tab=await chrome.tabs.create({windowId:sourceTab.windowId,url:APP+'/dashboard/import-ad?'+params.toString(),active:true});s.destTab=tab.id;await put(s);
+  await badge('PREP','#6d28d9','UGC Growth · Transfert de votre vidéo. Veuillez patienter.');
+  await chrome.windows.update(sourceTab.windowId,{focused:true}).catch(()=>{});return {ok:true};
  }
  if(m.type==='info'&&fromDest&&s.phase==='transfer')return {ok:true,size:s.size};
  if(m.type==='chunk'&&fromDest&&s.phase==='transfer'){

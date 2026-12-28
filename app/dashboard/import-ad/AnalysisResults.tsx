@@ -1,8 +1,11 @@
 "use client";
+import AgencyBrief from "./AgencyBrief";
+import { agency, checkInstagram } from "./agencyMetrics";
 import CreativeVideoEvidence, { diagnosticSource } from "@/components/CreativeVideoEvidence";
 
 
 export type AnalysisResult = {
+  advertiserSignal?:boolean; review191g?:boolean; reviewFlags?:string[];
   diagnosticV15?: {
     objective?: string;
     synopsis?: string;
@@ -158,7 +161,7 @@ function ListBlock({ items }: { items: string[] }) {
 }
 
 export default function AnalysisResults({
-  result,
+  result:rawResult,
   fallbackCreativeType,
   capturedCta,
   videoSrc,
@@ -167,9 +170,10 @@ export default function AnalysisResults({
   sourcePlatform, videoName,
 }: Props) {
 
-  return (
-    <section className="mt-8 space-y-6">
-          {result.analysisMode !== "image" && <CreativeVideoEvidence sourcePlatform={sourcePlatform} videoName={videoName} result={result} videoSrc={videoSrc} youtubeVideoId={youtubeVideoId} onPlayerReady={onPlayerReady}/>}
+  const result=sourcePlatform?.toLowerCase()==="instagram" && rawResult.analysisMode!=="image" && !rawResult.review191g ? checkInstagram(rawResult,!!capturedCta) : rawResult;
+  const brief = sourcePlatform?.toLowerCase() === "instagram" && result.analysisMode !== "image" ? agency(result) : null;
+  const showBrief = !!brief?.hasData;
+  const detail = <>
       <div className="grid min-w-0 items-start gap-5 lg:grid-cols-1">
         <div className="min-w-0 space-y-4">
 
@@ -222,7 +226,7 @@ export default function AnalysisResults({
               Résumé stratégique
             </p>
             <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-white/75">
-              {result.summary || "Résumé non disponible."}
+              {showBrief ? result.diagnosticV15?.synopsis || brief?.verdict : result.summary || "Résumé non disponible."}
             </p>
           </article>
 
@@ -288,7 +292,7 @@ export default function AnalysisResults({
               <div>
                 <p className="text-xs text-white/50">CTA prononcé</p>
                 <p className="mt-1">
-                  {result.ctaAnalysis?.evidenceSource === "audio"
+                  {showBrief ? (brief?.cta?.src==="audio"?brief.cta.text:brief?.cta?"Non confirmé":brief?.ctaLine) : result.ctaAnalysis?.evidenceSource === "audio"
                     && result.ctaAnalysis?.text
                     && ["explicit", "implicit"].includes(result.ctaAnalysis.status || "")
                     ? result.ctaAnalysis.text
@@ -363,14 +367,14 @@ export default function AnalysisResults({
             <div className="rounded-2xl border border-white/10 bg-black/15 p-4">
               <p className="text-xs font-semibold uppercase tracking-wider text-white/40">Rythme</p>
               <p className="mt-2 text-sm leading-6 text-white/70">
-                {result.pacing?.observation || "Non déterminable."}
+                {showBrief ? "Voir les variations de pixels dans la synthèse agence." : result.pacing?.observation || "Non déterminable."}
               </p>
             </div>
             <div className="rounded-2xl border border-white/10 bg-black/15 p-4">
               <p className="text-xs font-semibold uppercase tracking-wider text-white/40">Invitation ou CTA repéré dans le contenu</p>
               <p className="mt-2 text-sm leading-6 text-white/70">
-                {result.ctaAnalysis?.status || "unknown"}
-                {result.ctaAnalysis?.text ? ` · ${result.ctaAnalysis.text}` : ""}
+                {showBrief ? brief?.ctaLine : result.ctaAnalysis?.status || "unknown"}
+                {!showBrief && result.ctaAnalysis?.text ? ` · ${result.ctaAnalysis.text}` : ""}
               </p>
               <p className="mt-2 text-xs leading-5 text-white/45">
                 Source : {result.ctaAnalysis?.evidenceSource || "none"}
@@ -384,7 +388,7 @@ export default function AnalysisResults({
       {result.priorityFixes?.length ? (
         <article className="rounded-3xl border border-fuchsia-400/20 bg-[#151526] p-6 md:p-8">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-fuchsia-300">
-            3 corrections prioritaires
+            {showBrief ? (result.priorityFixes.length===1?"1 correction prioritaire":result.priorityFixes.length+" corrections prioritaires") : "3 corrections prioritaires"}
           </p>
           <div className="mt-5 grid gap-4 lg:grid-cols-3">
             {result.priorityFixes.map((fix) => (
@@ -435,8 +439,8 @@ export default function AnalysisResults({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Forces" items={result.strengths} />
-        <Card title="Faiblesses" items={result.weaknesses} />
+        {(!showBrief||!!result.strengths?.length)&&<Card title="Forces" items={result.strengths} />}
+        {(!showBrief||!!result.weaknesses?.length)&&<Card title="Faiblesses" items={result.weaknesses} />}
       </div>
 
       <details className="rounded-3xl border border-white/10 bg-[#151526] p-5 md:p-6">
@@ -516,7 +520,7 @@ export default function AnalysisResults({
                 <div className="space-y-4 text-sm leading-6 text-white/75">
                   <p className="text-xs text-violet-300">Sources disponibles : {diagnosticSource(result)}. Les déclarations sont distinctes des faits vérifiés. Les mesures de pixels ne sont pas des performances publicitaires.</p>
                   {result.diagnosticV15.objective && <p><strong>Objectif déclaré ou non déterminé :</strong> {result.diagnosticV15.objective}</p>}
-                  {result.diagnosticV15.synopsis && <p><strong>Lecture d'ensemble :</strong> {result.diagnosticV15.synopsis}</p>}
+                  {result.diagnosticV15.synopsis && !showBrief && <p><strong>Lecture d'ensemble :</strong> {result.diagnosticV15.synopsis}</p>}
                   {!!result.diagnosticV15.facts?.length && <div><strong>Éléments observables ou déclarés</strong><ListBlock items={result.diagnosticV15.facts} /></div>}
                   
                   {(result.diagnosticV15.ctaType || result.diagnosticV15.ctaEvidence) && <p><strong>Appel à l'action · {result.diagnosticV15.ctaType || "non déterminé"} :</strong> {result.diagnosticV15.ctaEvidence || "Non vérifiable."}</p>}
@@ -542,6 +546,15 @@ export default function AnalysisResults({
                 </div>
               </Block>
             )}
+  </>;
+  return (
+    <section className="mt-8 space-y-6">
+      {brief?.hasData && <AgencyBrief b={brief} src={videoSrc}/>}
+          {result.analysisMode !== "image" && <CreativeVideoEvidence sourcePlatform={sourcePlatform} videoName={videoName} result={result} videoSrc={videoSrc} youtubeVideoId={youtubeVideoId} onPlayerReady={onPlayerReady}/>}
+      {showBrief ? <details open className="space-y-5">
+        <summary className="cursor-pointer rounded-xl border border-white/15 p-4 text-white">Diagnostic détaillé, transcription et sources</summary>
+        {detail}
+      </details> : detail}
             </section>
   );
 }

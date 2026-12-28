@@ -1,4 +1,5 @@
 "use client";
+import { checkInstagram } from "./agencyMetrics";
 
 import { readPreferredLocale, REPORT_LANGUAGES, savePreferredLocale, type ReportLocale } from "@/lib/ugcReportLocale";
 
@@ -306,7 +307,8 @@ setMounted(true);
       if (visual.videoIntelligenceV16) visual.videoIntelligenceV16 = {...visual.videoIntelligenceV16, limitations:[...(Array.isArray(visual.videoIntelligenceV16.limitations) ? visual.videoIntelligenceV16.limitations : []),provenance]};
       const data = await readJson(await fetch("/api/analyze-upload",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({visualAnalysisAvailable:true,visualPayload:visual,transcript,transcriptSegments,platform,language,offer:ad.advertiserName || "",extraNotes:notes,uploadType:"video"})}),"Analyse créative");
       const diagnostic = data.diagnosticV15 ? {...data.diagnosticV15,limitations:[...(Array.isArray(data.diagnosticV15.limitations) ? data.diagnosticV15.limitations : []),provenance]} : data.diagnosticV15;
-      setAnalysisResult({...data,...visual,diagnosticV15:diagnostic,transcript,transcriptSegments,analysisMode:transcript ? "video_audio" : "video_visual",sourceEvidence:extractDescriptionEvidence(ad.adText || "")});
+      const merged:AnalysisResult = {...data,...visual,diagnosticV15:diagnostic,transcript,transcriptSegments,analysisMode:transcript ? "video_audio" : "video_visual",sourceEvidence:extractDescriptionEvidence(ad.adText || "")};
+      setAnalysisResult(platform==="instagram" ? checkInstagram(merged,Boolean(ad.advertiserName?.trim() || ad.callToAction?.trim())) : merged);
       setStatus("success"); setMessage(audioFailed ? "Analyse visuelle reçue ; transcription indisponible." : "Analyse du fichier local reçue. Le lecteur et les preuves utilisent ce même fichier.");
     } catch (error) {
       setStatus("error"); setMessage(error instanceof Error ? error.message : "Analyse du fichier local impossible.");
@@ -514,7 +516,7 @@ if (!ad) {
   }
 
   return (
-    <main translate="no" className="notranslate mx-auto w-full max-w-6xl px-4 py-10">
+    <main translate="no" className={platform === "instagram" ? "notranslate w-full min-w-0 max-w-none px-4 py-10 lg:px-0 lg:py-2" : "notranslate mx-auto w-full max-w-6xl px-4 py-10"}>
       <header className="mb-8">
         <p className="text-sm font-semibold uppercase tracking-[0.22em] text-purple-400">
           UGC Growth · Import publicitaire
@@ -757,7 +759,54 @@ if (!ad) {
               )}
             </div>
 
-            <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+            
+{(status === "analyzing" || status === "success" || status === "error") && (
+  <div
+    role="status"
+    aria-live="polite"
+    className="fixed right-4 top-20 z-[9999] w-[360px] max-w-[calc(100vw-2rem)] rounded-2xl border border-white/10 bg-[#15131f] p-5 text-white shadow-2xl"
+  >
+    <div className="flex items-center gap-3">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 via-purple-600 to-fuchsia-600 text-sm font-black text-white">
+        UG
+      </span>
+      <div>
+        <p className="font-semibold">UGC Growth</p>
+        <p className="text-xs text-white/50">
+          Creative Intelligence
+        </p>
+      </div>
+    </div>
+
+    <p className="mt-4 text-sm font-semibold">
+      {status === "analyzing"
+        ? "UGC Growth analyse votre contenu"
+        : status === "success"
+          ? analysisResult?.analysisMode === "metadata_only"
+            ? "Votre analyse textuelle est prête"
+            : "Votre analyse est prête !"
+          : "Analyse interrompue"}
+    </p>
+
+    <p className="mt-2 text-sm leading-6 text-white/70">
+      {status === "analyzing"
+        ? "Veuillez patienter et garder cette page ouverte. Inutile de cliquer à nouveau."
+        : status === "success"
+          ? "Vous pouvez maintenant consulter vos résultats."
+          : "Consultez le message d’erreur avant de réessayer."}
+    </p>
+
+    {status === "analyzing" && (
+      <div className="mt-4 flex items-center gap-3">
+        <span className="h-5 w-5 animate-spin rounded-full border-2 border-violet-400 border-t-transparent" />
+        <span className="text-xs text-violet-300">
+          Traitement en cours…
+        </span>
+      </div>
+    )}
+  </div>
+)}
+<div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
               <div className="flex items-center gap-3">
                 <span
                   className={`h-3 w-3 rounded-full ${

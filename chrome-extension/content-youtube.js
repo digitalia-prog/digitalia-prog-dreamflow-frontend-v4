@@ -1,7 +1,8 @@
 (() => {
   "use strict";
 
-  const VERSION = "0.1.10";
+  if (location.origin !== 'https://www.youtube.com' || window !== window.top || globalThis.ugcYT012) return;
+  const VERSION = "0.1.12";
   const APP_URL = "http://localhost:3000";
   const BUTTON_ID = "ugc-growth-youtube-button";
   const WRAPPER_ID = "ugc-growth-youtube-wrapper";
@@ -116,24 +117,39 @@
   // UGC_YT_ICON_019
   removeButton();
   let armed = null, recording = null;
-  function activeVideo() {
+  function activeVideo(expected = null) {
+    if(document.hidden) throw Error("Onglet YouTube masqué. Gardez-le au premier plan.");
     const root = getPlatform() === 'youtube_shorts' ? shortsRoot() : document.querySelector('#movie_player');
     if (!root) throw Error('Lecteur YouTube introuvable. Ouvrez la vidéo puis actualisez la page.');
     if (root.matches('.ad-showing,.ad-interrupting') || root.querySelector('.ad-showing,.ad-interrupting'))
       throw Error('Attendez la fin de la publicité ou rechargez le lecteur.');
     const candidates = [...root.querySelectorAll('video')].filter(v => {
       const r=v.getBoundingClientRect();
-      return r.width>80 && r.height>80 && r.bottom>0 && r.top<innerHeight && r.right>0 && r.left<innerWidth && v.readyState>=2;
+      if(Math.min(innerWidth,r.right)-Math.max(0,r.left)<=80 ||
+         Math.min(innerHeight,r.bottom)-Math.max(0,r.top)<=80) return false;
+      for(let node=v;node;node=node.parentElement){
+        const css=getComputedStyle(node);
+        if(css.display==='none'||css.visibility==='hidden'||css.opacity==='0')return false;
+        if(node===root)break;
+      }
+      return true;
     });
-    if (candidates.length!==1 || document.hidden) throw Error('Gardez une seule vidéo visible.');
-    const v=candidates[0];
+    if(!candidates.length)throw Error("Lecteur hors écran ou masqué. Revenez sur la vidéo.");
+    const primary=candidates.filter(v=>v.matches('video.html5-main-video'));
+    const v=primary.length===1 ? primary[0] : candidates.length===1 ? candidates[0] : null;
+    if(!v || candidates.some(other=>other!==v && !other.paused && !other.ended))
+      throw Error("Plusieurs vidéos dans le lecteur YouTube. Arrêtez la seconde lecture.");
+    if(expected && expected!==v)throw Error("YouTube a remplacé le lecteur. Capture interrompue.");
+    // A verified, unchanged player may buffer briefly. The worker enforces a stall timeout.
+    if(v.readyState<2 && !(expected && recording?.v===v && v.readyState===1))
+      throw Error("Vidéo en chargement. Attendez la reprise puis cliquez sur Test 12.");
     if (v.mediaKeys || !Number.isFinite(v.duration) || v.duration<2 || !v.videoWidth)
       throw Error('Lecture protégée, en direct ou indisponible.');
     if(v.muted || !v.volume || v.playbackRate!==1) throw Error('Activez le son et la vitesse normale.');
     return v;
   }
   function verify(item) {
-    if(!item || item.id!==getVideoId() || item.v!==activeVideo() || item.src!==item.v.currentSrc ||
+    if(!item || item.id!==getVideoId() || item.v!==activeVideo(item.v) || item.src!==item.v.currentSrc ||
        Math.abs(item.d-item.v.duration)>0.6) throw Error('Vidéo modifiée ou indisponible. Recommencez.');
   }
   function release() {
@@ -147,10 +163,9 @@
     document.getElementById(WRAPPER_ID)?.remove();
     injectButton();
   }
-  chrome.runtime.onMessage.addListener((m,sender,reply)=>{
-    if(sender.id!==chrome.runtime.id || sender.tab || window!==window.top) return;
-    if(!['UGC_DIRECT_INSPECT_V2','UGC_DIRECT_PLAY_V2','UGC_STATUS_018','UGC_DIRECT_RELEASE_V2'].includes(m.type)) return;
-    (async()=>{
+  // Called only inside this extension's isolated world.
+  globalThis.ugcYT012 = async m => {
+    try {
       if(m.type==='UGC_DIRECT_INSPECT_V2'){
         if(m.build!==VERSION) throw Error('Versions différentes. Rechargez UGC Growth et cet onglet.');
         if(!isSupportedPage() || getVideoId()!==m.videoId) throw Error('La vidéo a changé. Réessayez sur la vidéo ouverte.');
@@ -161,6 +176,7 @@
         const a={id,v,src:v.currentSrc,d:v.duration};
         if(!window.confirm("Autoriser UGC Growth à enregistrer tout cet onglet et son audio depuis le début (2 min 45 max) et à les envoyer pour analyse ?")) throw Error("Capture annulée");
         verify(a);
+        if(document.hidden)throw Error("Onglet masqué.");
         v.pause();
         v.currentTime=0;
         const end=Date.now()+8000;
@@ -204,6 +220,16 @@
       const r=recording;
       if(!r || r.token!==m.token) throw Error('Capture YouTube inactive.');
       if(m.type==='UGC_DIRECT_RELEASE_V2'){ release();return {ok:true}; }
+      const deadline=Date.now()+1800;
+      while(r.v.readyState<2 && !r.done){
+        if(recording!==r || document.hidden || getVideoId()!==r.id ||
+           r.bad || r.v.mediaKeys || (r.v.currentSrc && r.v.currentSrc!==r.src))
+          throw Error("Lecture modifiée pendant le chargement.");
+        if(Date.now()>deadline)
+          throw Error("Test 12b : lecteur bloqué, état "+r.v.readyState);
+        await new Promise(resolve=>setTimeout(resolve,80));
+      }
+      if(recording!==r) throw Error("Capture annulée.");
       verify(r);
       const time=r.v.currentTime;
       if(r.bad || (r.v.paused && !r.v.ended && !r.done)) throw Error('Lecture déplacée ou interrompue.');
@@ -212,12 +238,11 @@
         r.done=true;r.v.pause();
       }
       return {ok:true,url:location.href,time,duration:r.limit,done:r.done,token:r.token};
-    })().then(reply,e=>{
+    } catch(e) {
       if(m.type==='UGC_DIRECT_PLAY_V2'){release();injectButton();}
-      reply({ok:false,error:e.message});
-    });
-    return true;
-  });
+      return {ok:false,error:String(e.message || e)};
+    }
+  };
 
   function injectButton() {
     if(recording || armed?.inspecting) return;
@@ -256,7 +281,7 @@
     button.textContent = "Analyser par lien";
 
     const note=document.createElement("div");
-    note.textContent="UGC Growth 0.1.10 · Pour capturer cet onglet et son audio, cliquez sur l’icône UGC Growth dans Chrome puis confirmez.";
+    note.textContent="UGC Growth 0.1.12 · Test 12b · Pour capturer cet onglet et son audio, cliquez sur UGC Growth · Test 12 dans Chrome puis confirmez.";
     Object.assign(note.style,{font:"12px/1.35 system-ui",color:"#eee"});
     Object.assign(wrapper.style,{display:"grid",gap:"6px",width:"240px",padding:"10px",background:"#18181bee",borderRadius:"16px"});
     wrapper.append(button,note);

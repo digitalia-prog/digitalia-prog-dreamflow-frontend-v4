@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>UGC Growth</title>
+<style>
+body{background:#15131f;color:white;font:15px Arial;
+padding:20px;margin:0}
+header{display:flex;align-items:center;gap:12px}
+img{width:42px;height:42px}
+h2{font-size:18px;margin-top:22px}
+p{color:#d1cbdc;line-height:1.6}
+#loader{height:5px;background:#392650;
+border-radius:8px;overflow:hidden}
+#loader:after{content:"";display:block;width:35%;
+height:100%;background:#a855f7;
+animation:move 1.5s infinite alternate}
+@keyframes move{to{transform:translateX(185%)}}
+</style>
+</head>
+<body>
+<header><img src="icons/icon48.png">
+<strong>UGC Growth</strong></header>
+<h2 id="title">Préparation...</h2>
+<p id="message">Veuillez patienter.</p>
+<div id="loader"></div>
+<script src="status.js"></script>
+</body>
+</html>

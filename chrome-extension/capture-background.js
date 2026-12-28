@@ -5,7 +5,40 @@ const call=(type,extra={})=>chrome.runtime.sendMessage({target:'ugc-offscreen-v2
 const get=async()=> (await chrome.storage.session.get(KEY))[KEY]||null;
 const put=s=>chrome.storage.session.set({[KEY]:s});
 const clear=()=>chrome.storage.session.remove(KEY);
-async function badge(text,color,title){await chrome.action.setBadgeBackgroundColor({color});await chrome.action.setBadgeText({text:""});await chrome.action.setTitle({title});}
+
+
+async function badge(text,color,title){
+  await chrome.action.setBadgeText({text:""});
+  await chrome.action.setTitle({title});
+
+  try {
+    await chrome.storage.session.set({
+      ugcDisplayStatus: {text,title}
+    });
+
+    if(text === "REC" || text === "ERR"){
+      const url = chrome.runtime.getURL("status.html");
+      const windows = await chrome.windows.getAll({
+        populate:true
+      });
+      const existing = windows.find(w =>
+        w.tabs?.some(t => t.url === url)
+      );
+
+      if(!existing){
+        await chrome.windows.create({
+          url,
+          type:"popup",
+          width:370,
+          height:280,
+          focused:false
+        });
+      }
+    }
+  } catch(e){
+    console.warn("[UGC Status]",e);
+  }
+}
 function source(url){try{const u=new URL(url);
  if(u.origin==='https://www.youtube.com'){
   const id=u.pathname==='/watch'?u.searchParams.get('v'):u.pathname.match(/^\/shorts\/([A-Za-z0-9_-]{11})\/?$/)?.[1];
@@ -151,7 +184,7 @@ async function handle(m,sender){
   if(!Number.isInteger(m.offset)||m.offset<0||m.offset>=s.size||m.offset%(256*1024)!==0)throw Error('Fragment invalide.');
   return await call('chunk',{token:s.token,offset:m.offset});
  }
- if(m.type==='received'&&fromDest&&s.phase==='transfer'){await call('release',{token:s.token});await clear();await badge('OK','#15803d','Fichier WebM reçu par UGC Growth. Préparation ou analyse en cours.');return {ok:true};}
+ if(m.type==='received'&&fromDest&&s.phase==='transfer'){await call('release',{token:s.token});await clear();await badge('OK','#15803d','UGC Growth analyse votre vidéo. Veuillez patienter et garder la page ouverte.');return {ok:true};}
  if(m.type==='transfer-error'&&fromDest){await reset(s,m.error||'Transfert local impossible.');return {ok:true};}
  throw Error('Message refusé : '+String(m.type).slice(0,20)+' / '+s.phase);
 }

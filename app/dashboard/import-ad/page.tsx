@@ -614,17 +614,27 @@ if (!ad) {
           )}
         </div>
       )}
-      <section className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
-        <div className="rounded-3xl border border-white/10 bg-[#151526] p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold text-white">
-              Données capturées
-            </h2>
-
-            <span className="rounded-full border border-purple-400/20 bg-purple-500/10 px-3 py-1 text-xs font-medium uppercase text-purple-200">
-              {platform}
-            </span>
-          </div>
+      <section className="grid items-start gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+        <div className="min-w-0 space-y-4">
+          {analysisResult && analysisResult.analysisMode !== "image" ? (
+            <VideoIntelligenceCoverage
+              result={analysisResult}
+              input="extension"
+              hasLocalPlayer={extensionPlayerReady}
+              platform={platform}
+            />
+          ) : null}
+          <details
+            key={analysisResult && analysisResult.analysisMode !== "image" ? "analyzed-source" : "captured-source"}
+            open={!analysisResult || analysisResult.analysisMode === "image"}
+            className="rounded-3xl border border-white/10 bg-[#151526] p-6"
+          >
+            <summary className="cursor-pointer text-lg font-semibold text-white marker:text-violet-300">
+              <span className="inline-flex flex-wrap items-center gap-3">
+                Données capturées
+                <span className="rounded-full border border-purple-400/20 bg-purple-500/10 px-3 py-1 text-xs font-medium uppercase text-purple-200">{platform}</span>
+              </span>
+            </summary>
 
           <div className="mt-6 grid gap-5 sm:grid-cols-2">
             <div>
@@ -757,9 +767,10 @@ if (!ad) {
               )}
             </div>
           </div>
+          </details>
         </div>
 
-        <aside className="space-y-6">
+        <aside className="min-w-0 space-y-6">
           <div className="rounded-3xl border border-white/10 bg-[#12121D] p-6">
             <h2 className="text-lg font-semibold text-white">
               Créatif détecté
@@ -899,14 +910,6 @@ if (!ad) {
         </aside>
       </section>
       {analysisResult && <SaveCreative creative={{kind:"analysis",result:analysisResult,platform,advertiserName:resolvedAuthor,sourceUrl,creativeUrl:platform==="instagram"?"":creativeUrl,creativeType:isVideoCreative ? "video" : (ad.creativeType || "unknown"),adText:resolvedCaption,capturedAt:ad.capturedAt || ""}} />}
-      {analysisResult && analysisResult.analysisMode !== "image" ? (
-        <VideoIntelligenceCoverage
-          result={analysisResult}
-          input="extension"
-          hasLocalPlayer={extensionPlayerReady}
-          platform={platform}
-        />
-      ) : null}
       {analysisResult && <PrintCreativeReport result={analysisResult} name={resolvedAuthor || platformLabel} />}
       {analysisResult && isVideoCreative && !extensionPlayerReady && !localVideoImport && (
         <div className="rounded-2xl border border-white/10 p-4 text-sm text-white/70">

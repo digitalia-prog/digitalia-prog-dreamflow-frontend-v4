@@ -4,11 +4,18 @@ export type RecentCreative = {
   creativeUrl: string; creativeType: string; adText: string; capturedAt: string; savedAt: string;
   kind?: "analysis" | "media" | "scripts" | "legacy";
   result?: unknown;
+  thumbnailUrl?: string;
+  thumbnailDataUrl?: string;
 };
 export const LIBRARY_EVENT = "ugc-growth-recent-creatives-updated";
 export function safeSourceUrl(value: string): string {
   try { const url = new URL(value); return ["https:", "http:"].includes(url.protocol) ? url.href : ""; }
   catch { return ""; }
+}
+// Une seule petite image JPEG, jamais une vidéo ni un document HTML/SVG.
+export function safeThumbnailDataUrl(value: unknown): string {
+  return typeof value === "string" && value.length <= 48000 &&
+    /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value) ? value : "";
 }
 export function libraryError(error: unknown): string {
   const code = (error as {code?: string})?.code;
@@ -42,8 +49,16 @@ export async function getCreative(id: string): Promise<RecentCreative | null> {
 export async function saveRecentCreative(creative: Omit<RecentCreative,"id"|"savedAt">, id: string, expectedOwner: string): Promise<void> {
   const {db, owner} = await connection();
   if (owner !== expectedOwner) throw new Error("Le compte a changé. Rechargez cette page.");
-  const payload = {...creative, sourceUrl:safeSourceUrl(creative.sourceUrl), creativeUrl:safeSourceUrl(creative.creativeUrl)};
-  if (new TextEncoder().encode(JSON.stringify(payload)).length > 1900000) throw new Error("Ce résultat est trop volumineux pour être sauvegardé.");
+  const {thumbnailUrl, thumbnailDataUrl, ...metadata} = creative;
+  const payload: Omit<RecentCreative,"id"|"savedAt"> = {...metadata, sourceUrl:safeSourceUrl(creative.sourceUrl), creativeUrl:safeSourceUrl(creative.creativeUrl)};
+  const poster = safeSourceUrl(thumbnailUrl || "");
+  const image = safeThumbnailDataUrl(thumbnailDataUrl);
+  if (poster) payload.thumbnailUrl = poster;
+  if (image) payload.thumbnailDataUrl = image;
+  const size = () => new TextEncoder().encode(JSON.stringify(payload)).length;
+  // La miniature est facultative : elle ne doit jamais empêcher l'enregistrement du rapport.
+  if (size() > 1900000) { delete payload.thumbnailDataUrl; delete payload.thumbnailUrl; }
+  if (size() > 1900000) throw new Error("Ce résultat est trop volumineux pour être sauvegardé.");
   const {error} = await db.from("ugc_creative_library").upsert({id,user_id:owner,payload}, {onConflict:"id"});
   if (error) throw error;
   window.dispatchEvent(new Event(LIBRARY_EVENT));

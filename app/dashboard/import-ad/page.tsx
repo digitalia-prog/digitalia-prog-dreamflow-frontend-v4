@@ -909,7 +909,7 @@ if (!ad) {
           ) : null}
         </aside>
       </section>
-      {analysisResult && <SaveCreative creative={{kind:"analysis",result:analysisResult,platform,advertiserName:resolvedAuthor,sourceUrl,creativeUrl:platform==="instagram"?"":creativeUrl,creativeType:isVideoCreative ? "video" : (ad.creativeType || "unknown"),adText:resolvedCaption,capturedAt:ad.capturedAt || ""}} />}
+      {analysisResult && <SaveCreative previewFile={localVideoImport ? localMedia?.file : undefined} creative={{kind:"analysis",result:analysisResult,platform,advertiserName:resolvedAuthor,sourceUrl,creativeUrl:platform==="instagram"?"":creativeUrl,thumbnailUrl:videoPoster || (creativeIsImage ? posterUrl : ""),creativeType:isVideoCreative ? "video" : (ad.creativeType || "unknown"),adText:resolvedCaption,capturedAt:ad.capturedAt || ""}} />}
       {analysisResult && <PrintCreativeReport result={analysisResult} name={resolvedAuthor || platformLabel} />}
       {analysisResult && isVideoCreative && !extensionPlayerReady && !localVideoImport && (
         <div className="rounded-2xl border border-white/10 p-4 text-sm text-white/70">

@@ -4,26 +4,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import {useCreativeLibrary} from "@/lib/useCreativeLibrary";
 import LegacyLibraryImport from "@/components/LegacyLibraryImport";
-import {
-  getRecentCreatives,
-  type RecentCreative,
-} from "@/lib/recentCreatives";
-
-function platformName(platform: string) {
-  const value = (platform || "").toLowerCase();
-  if (value.includes("meta") || value.includes("facebook")) return "Meta";
-  if (value.includes("instagram")) return "Instagram";
-  if (value.includes("tiktok")) return "TikTok";
-  if (value.includes("youtube")) return "YouTube";
-  return platform || "Créative";
-}
-
-function youtubeThumbnail(url: string) {
-  const match = url.match(
-    /(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/
-  );
-  return match?.[1] ? `https://i.ytimg.com/vi/${match[1]}/hqdefault.jpg` : "";
-}
+import {safeSourceUrl} from "@/lib/recentCreatives";
+import {CreativePreview,platformName} from "@/components/LibraryCreativePreview";
 
 function formatDate(value: string) {
   if (!value) return "Récemment";
@@ -34,62 +16,6 @@ function formatDate(value: string) {
     month: "short",
     year: "numeric",
   }).format(date);
-}
-
-function CreativePreview({ creative }: { creative: RecentCreative }) {
-  const direct = creative.creativeUrl || "";
-  const source = creative.sourceUrl || "";
-  const isImage =
-    creative.creativeType === "image" ||
-    /\.(png|jpe?g|webp|gif|avif)(\?|$)/i.test(direct);
-  const imageSrc = isImage ? direct : youtubeThumbnail(source);
-
-  if (imageSrc) {
-    return (
-      <img
-        src={imageSrc}
-        alt=""
-        className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.025]"
-      />
-    );
-  }
-
-  if (direct && !direct.startsWith("blob:")) {
-    return (
-      <video
-        src={direct}
-        muted
-        playsInline
-        preload="metadata"
-        className="h-full w-full object-cover"
-      />
-    );
-  }
-
-  return (
-    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-violet-500/15 via-[#151521] to-fuchsia-500/10">
-      <div className="text-center">
-        <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl border border-white/[0.08] bg-white/[0.05] text-violet-300">
-          <svg
-            viewBox="0 0 24 24"
-            className="h-5 w-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <rect x="3" y="4" width="18" height="16" rx="3" />
-            <path d="m10 8 6 4-6 4V8Z" />
-          </svg>
-        </span>
-        <p className="mt-2 text-[10px] font-medium uppercase tracking-[0.15em] text-white/25">
-          {platformName(creative.platform)}
-        </p>
-      </div>
-    </div>
-  );
 }
 
 export default function CreativeLibraryPage() {
@@ -218,33 +144,27 @@ export default function CreativeLibraryPage() {
         <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {filtered.map((creative) => {
             const href = `/dashboard/library/${creative.id}`;
+            const source = safeSourceUrl(creative.sourceUrl);
             return (
-              <a
+              <article
                 key={`${creative.id}-${creative.savedAt}`}
-                href={href || undefined}
                 className="group overflow-hidden rounded-[22px] border border-white/[0.07] bg-white/[0.025] transition duration-200 hover:-translate-y-0.5 hover:border-violet-400/20 hover:bg-white/[0.04]"
               >
-                <div className="relative aspect-[16/10] overflow-hidden bg-[#0d0d15]">
+                <Link href={href} aria-label={`Ouvrir ${creative.advertiserName || "la création"}`} className="block aspect-[16/10] overflow-hidden bg-[#0d0d15]">
                   <CreativePreview creative={creative} />
-                  <div className="absolute left-3 top-3 rounded-full border border-white/[0.1] bg-black/60 px-2.5 py-1 text-[9px] font-semibold text-white/80 backdrop-blur-md">
-                    {platformName(creative.platform)}
-                  </div>
-                  <div className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/75 to-transparent" />
-                </div>
+                </Link>
 
                 <div className="p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h2 className="truncate text-sm font-semibold text-white/85">
-                        {creative.advertiserName || "Créative analysée"}
+                        <Link href={href} className="hover:text-violet-200">{creative.advertiserName || "Créative analysée"}</Link>
                       </h2>
                       <p className="mt-1 line-clamp-2 min-h-8 text-[11px] leading-4 text-white/30">
                         {creative.adText || "Analyse Creative Intelligence disponible"}
                       </p>
                     </div>
-                    <span className="shrink-0 text-white/20 transition group-hover:translate-x-0.5 group-hover:text-violet-300">
-                      →
-                    </span>
+
                   </div>
 
                   <div className="mt-3 flex items-center justify-between border-t border-white/[0.055] pt-3">
@@ -252,12 +172,18 @@ export default function CreativeLibraryPage() {
                       <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                       {creative.kind === "legacy" ? "Fiche importée" : creative.kind === "scripts" ? "Scripts" : creative.kind === "media" ? "Media" : "Analysée"}
                     </span>
-                    <span className="text-[9px] text-white/22">
+                    <span className="text-[10px] text-white/50">
                       {formatDate(creative.savedAt || creative.capturedAt)}
                     </span>
                   </div>
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <Link href={href} className="flex-1 rounded-xl border border-violet-400/20 bg-violet-500/10 px-3 py-2.5 text-center text-xs font-semibold text-violet-200 transition hover:bg-violet-500/20">
+                      {creative.kind === "analysis" ? "Voir l’analyse" : "Ouvrir la fiche"}
+                    </Link>
+                    {source && <a href={source} target="_blank" rel="noopener noreferrer" className="rounded-xl border border-white/10 px-3 py-2.5 text-xs font-medium text-white/65 transition hover:bg-white/10 hover:text-white">Source ↗</a>}
+                  </div>
                 </div>
-              </a>
+              </article>
             );
           })}
         </section>
@@ -288,8 +214,7 @@ export default function CreativeLibraryPage() {
       ) : null}
 
       <p className="pb-2 text-[10px] leading-5 text-white/20">
-        Bibliothèque V1 · sauvegarde locale dans ce navigateur. La persistance
-        multi-appareils viendra avec la sauvegarde compte/DB.
+        Vos rapports et les miniatures disponibles sont enregistrés dans votre compte. Les fichiers vidéo originaux ne sont pas archivés.
       </p>
     </div>
   );

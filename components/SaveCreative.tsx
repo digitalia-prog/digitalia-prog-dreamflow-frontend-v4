@@ -2,7 +2,7 @@
 import Link from "next/link";
 import {useEffect,useRef,useState} from "react";
 import {createClient} from "@/lib/supabase/client";
-import {saveRecentCreative,libraryError,type RecentCreative} from "@/lib/recentCreatives";
+import {saveRecentCreative,libraryError,safeThumbnailDataUrl,type RecentCreative} from "@/lib/recentCreatives";
 type Input = Omit<RecentCreative,"id"|"savedAt">;
 
 // Extraire une image du fichier déjà sélectionné et analysé, sans envoyer ni
@@ -69,7 +69,7 @@ export default function SaveCreative({creative,previewFile}: {creative:Input;pre
     task.running = true; setStatus("saving"); setError("");
     try {
       if (!task.owner) {const {data,error} = await createClient().auth.getUser(); if(error || !data.user) throw error || new Error("Session absente"); task.owner=data.user.id;}
-      if (task.previewFile) {
+      if (task.previewFile && !safeThumbnailDataUrl(task.input.thumbnailDataUrl)) {
         const image = await videoThumbnail(task.previewFile).catch(() => "");
         task.previewFile = null;
         if (image) task.input = {...task.input,thumbnailDataUrl:image};

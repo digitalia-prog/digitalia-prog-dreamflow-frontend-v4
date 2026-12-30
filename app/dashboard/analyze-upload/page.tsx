@@ -8,6 +8,7 @@ import VideoIntelligenceCoverage from "@/components/VideoIntelligenceCoverage";
 import VideoIntelligenceTimeline from "@/components/VideoIntelligenceTimeline";
 import AdPerformanceForVideo from "@/components/AdPerformanceForVideo";
 import { sanitizeVisualReport } from "@/lib/ugcVisualGuard";
+import { safeThumbnailDataUrl } from "@/lib/libraryThumbnail";
 import CreativeVideoEvidence, { diagnosticSource, youtubeIdFromUrl, directVideoUrl } from "@/components/CreativeVideoEvidence";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -200,6 +201,7 @@ export default function AnalyzeUploadPage() {
   const [error, setError] = useState("");
   const [fallbackMessage, setFallbackMessage] = useState("");
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
+  const [libraryThumbnail, setLibraryThumbnail] = useState("");
   const [previewUrl, setPreviewUrl] = useState<string>("");
   const [evidencePlayerReady,setEvidencePlayerReady]=useState(false);
   const evidenceSeek=useRef<((n:number)=>void)|null>(null);
@@ -222,7 +224,7 @@ export default function AnalyzeUploadPage() {
     if (queryMode) {
       setMode(queryMode);
       setFile(null);
-      setResult(null);
+      setResult(null); setLibraryThumbnail("");
       setEvidencePlayerReady(false);
       setError("");
       setFallbackMessage("");
@@ -279,7 +281,7 @@ export default function AnalyzeUploadPage() {
     setLoading(true);
     setError("");
     setFallbackMessage("");
-    setResult(null);
+    setResult(null); setLibraryThumbnail("");
     setEvidencePlayerReady(false);
 
     try {
@@ -306,6 +308,7 @@ export default function AnalyzeUploadPage() {
           return;
         }
         if (!response.ok) throw new Error(data?.details || data?.error || "Analyse impossible");
+        setLibraryThumbnail(safeThumbnailDataUrl(data?.libraryThumbnail));
         setResult(mapResponseToResult(data));
         return;
       }
@@ -366,6 +369,7 @@ export default function AnalyzeUploadPage() {
       // UGC_VISUAL_V14: le média lourd reste envoyé directement à Railway.
       // L'échec visuel ne casse pas l'analyse texte, et inversement.
       let visual: any = null;
+      let thumbnail = "";
       if (mode === "video_file") {
         try {
           const visualForm = new FormData();
@@ -378,7 +382,11 @@ export default function AnalyzeUploadPage() {
             method: "POST", body: visualForm,
           });
           const visualData = await parseApiResponse(visualResponse);
-          if (visualResponse.ok && visualData?.visualAnalysisAvailable) visual = sanitizeVisualReport(visualData);
+          if (visualResponse.ok && visualData?.visualAnalysisAvailable) {
+            const {libraryThumbnail: preview, ...visualReport} = visualData;
+            visual = sanitizeVisualReport(visualReport);
+            thumbnail = safeThumbnailDataUrl(preview);
+          }
           else visual = {visualAnalysisAvailable:false,visualAnalysisNote: "Analyse visuelle indisponible. Résultat textuel conservé si disponible."};
         } catch {
           visual = {visualAnalysisAvailable:false,visualAnalysisNote: "Analyse visuelle indisponible. Résultat textuel conservé si disponible."};
@@ -408,6 +416,7 @@ export default function AnalyzeUploadPage() {
 
       const data = await parseApiResponse(response);
       if (!response.ok) throw new Error(data?.details || data?.error || "Analyse impossible");
+      setLibraryThumbnail(thumbnail);
       setResult(mapResponseToResult({...data, ...(visual || {}), transcriptSegments, platform}));
     } catch (e: any) {
       setError(String(e?.message ?? e ?? "Erreur inconnue"));
@@ -419,7 +428,7 @@ export default function AnalyzeUploadPage() {
   return (
     <main translate="no" className="notranslate text-white">
       {result && <PrintCreativeReport result={result} name={file?.name || offer || "Analyse créative"} />}
-      {result && <SaveCreative previewFile={mode === "video_file" ? file : undefined} creative={{kind:"analysis",result,platform:platform,advertiserName:file?.name || offer || "Analyse créative",sourceUrl:mode === "video_url" ? url : "",creativeUrl:"",creativeType:mode === "audio_file" ? "audio" : "video",adText:"",capturedAt:""}} />}
+      {result && <SaveCreative previewFile={mode === "video_file" ? file : undefined} creative={{kind:"analysis",result,platform:platform,advertiserName:file?.name || offer || "Analyse créative",sourceUrl:mode === "video_url" ? url : "",creativeUrl:"",thumbnailDataUrl:libraryThumbnail,creativeType:mode === "audio_file" ? "audio" : "video",adText:"",capturedAt:""}} />}
       <div className="mx-auto w-full max-w-7xl space-y-7">
         <section className="overflow-hidden rounded-[28px] border border-white/[0.07] bg-[#101018] shadow-[0_24px_80px_rgba(0,0,0,0.18)]">
           <div className="border-b border-white/[0.06] bg-gradient-to-br from-violet-600/[0.12] via-fuchsia-500/[0.04] to-transparent px-6 py-7 sm:px-8 sm:py-8">
@@ -453,7 +462,7 @@ export default function AnalyzeUploadPage() {
                       disabled={loading} onClick={() => {
                         setMode(item);
                         setFile(null);
-                        setResult(null);
+                        setResult(null); setLibraryThumbnail("");
                         setFallbackMessage("");
                       }}
                       className={cn(
@@ -468,19 +477,19 @@ export default function AnalyzeUploadPage() {
               </div>
 
               {mode === "video_url" ? (
-                <input className={inputCls} placeholder="Collez un lien TikTok, YouTube ou Shorts..." value={url} disabled={loading} onChange={(e) => { setUrl(e.target.value); setResult(null); setEvidencePlayerReady(false); }} />
+                <input className={inputCls} placeholder="Collez un lien TikTok, YouTube ou Shorts..." value={url} disabled={loading} onChange={(e) => { setUrl(e.target.value); setResult(null); setLibraryThumbnail(""); setEvidencePlayerReady(false); }} />
               ) : (
                 <label className="group block cursor-pointer rounded-[24px] border border-dashed border-white/[0.10] bg-black/[0.12] p-9 text-center transition hover:border-violet-400/25 hover:bg-violet-500/[0.025]">
-                  <input key={mode} type="file" disabled={loading} accept={acceptValue} className="sr-only" onChange={(e) => { setFile(e.target.files?.[0] || null); setResult(null); setError(""); }} />
+                  <input key={mode} type="file" disabled={loading} accept={acceptValue} className="sr-only" onChange={(e) => { setFile(e.target.files?.[0] || null); setResult(null); setLibraryThumbnail(""); setError(""); }} />
                   <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-[18px] border border-violet-400/10 bg-violet-500/10 text-xl text-violet-200 transition group-hover:scale-105">{mode === "video_file" ? "▶" : "♪"}</div>
                   <div className="mt-4 font-semibold text-white">{file ? file.name : mode === "video_file" ? "Cliquez pour sélectionner une vidéo" : "Cliquez pour sélectionner un fichier audio"}</div>
                   <div className="mt-2 text-sm text-white/45">{file ? "Le fichier est prêt pour l’analyse." : mode === "video_file" ? "MP4, MOV, WEBM, MKV, AVI ou MPEG" : "MP3, WAV, M4A, MPGA, MPEG ou WEBM"}</div>
                 </label>
               )}
-              {mode === "video_file" && <LocalAuthorizedTabCapture disabled={loading} onStart={() => { setFile(null); setResult(null); setError(""); }} onFile={(recorded) => {
+              {mode === "video_file" && <LocalAuthorizedTabCapture disabled={loading} onStart={() => { setFile(null); setResult(null); setLibraryThumbnail(""); setError(""); }} onFile={(recorded) => {
                 setFile(recorded);
                 setCaptureFile(recorded);
-                setResult(null);
+                setResult(null); setLibraryThumbnail("");
                 setError("");
                 setPlatform("Instagram Reels");
               }} />}

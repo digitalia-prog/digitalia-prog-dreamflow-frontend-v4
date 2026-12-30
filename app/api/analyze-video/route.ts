@@ -6,6 +6,7 @@ import { cleanInstagramCapture } from "@/lib/ugcInstagramCapture";
 import { createClient as createSessionClient } from "@/lib/supabase/server";
 import { reviewCreativeAnalysis, safeFirstAnalysis } from "@/lib/adniaQualityReview";
 import { sanitizeVisualReport } from "@/lib/ugcVisualGuard";
+import { safeThumbnailDataUrl } from "@/lib/libraryThumbnail";
 import {
   analyzeTranscript as analyzeMultimodal,
   visualEvidenceForAnalysis
@@ -267,6 +268,7 @@ type AnalysisContext = {
 };
 
 type VisualAnalysisPayload = {
+  libraryThumbnail?: string;
   recoveredTranscript?: string;
   recoveredTranscriptSegments?: Array<{start:number;end:number;text:string}>;
   recoveredAudioStatus?: string;
@@ -692,7 +694,7 @@ export async function POST(req: Request) {
       language,
       analysisContext
     );
-    const {recoveredTranscript,recoveredTranscriptSegments,recoveredAudioStatus,recoveredMediaUrl,recoveredPost,...visualReport}=visualAnalysis;
+    const {recoveredTranscript,recoveredTranscriptSegments,recoveredAudioStatus,recoveredMediaUrl,recoveredPost,libraryThumbnail,...visualReport}=visualAnalysis;
     let mediaPlaybackUrl="";
     let verifiedPost: {advertiserName?:string;adText?:string} | undefined;
     if (instagramVideo && visualAnalysis.visualAnalysisAvailable) {
@@ -721,8 +723,9 @@ export async function POST(req: Request) {
     
 
     const networkReview = /^(?:instagram(?:reels?)?|ig|tiktok(?:ads)?|youtube(?:shorts?)?|yt(?:shorts?)?|meta(?:ads(?:library)?)?|facebook(?:ads|reels?)?|fb)$/i.test(String(analysisContext.sourcePlatform || platform).replace(/[\s_-]+/g,""));
+    const {libraryThumbnail: _preview, ...visualForAnalysis} = visualAnalysis;
     const visualContext = visualEvidenceForAnalysis(
-      visualAnalysis,
+      visualForAnalysis,
       transcriptSegments,
       networkReview
     );
@@ -761,6 +764,7 @@ export async function POST(req: Request) {
       ...analysis,
       ...(networkReview && !analysis.networkReading ? {creativeType:"",networkReading:{profile:"",cards:[]}} : {}),
       ...sanitizeVisualReport(visualReport),
+      ...(sourcePlatform !== "youtube" && safeThumbnailDataUrl(libraryThumbnail) ? {libraryThumbnail: safeThumbnailDataUrl(libraryThumbnail)} : {}),
       ...(instagramVideo ? {mediaPlaybackUrl, verifiedPost, audioRecoveryStatus:recoveredAudioStatus||"unavailable"} : {}),
       analysisMode: transcript ? "video_audio" : "video_visual",
       qualityReview,

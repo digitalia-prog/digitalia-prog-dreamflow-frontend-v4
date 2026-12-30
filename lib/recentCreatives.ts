@@ -12,11 +12,8 @@ export function safeSourceUrl(value: string): string {
   try { const url = new URL(value); return ["https:", "http:"].includes(url.protocol) ? url.href : ""; }
   catch { return ""; }
 }
-// Une seule petite image JPEG, jamais une vidéo ni un document HTML/SVG.
-export function safeThumbnailDataUrl(value: unknown): string {
-  return typeof value === "string" && value.length <= 48000 &&
-    /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(value) ? value : "";
-}
+import { safeThumbnailDataUrl } from "@/lib/libraryThumbnail";
+export { safeThumbnailDataUrl } from "@/lib/libraryThumbnail";
 export function libraryError(error: unknown): string {
   const code = (error as {code?: string})?.code;
   if (["42P01", "PGRST205"].includes(code || "")) return "La bibliothèque cloud n’est pas encore activée. Votre résultat reste affiché : réessayez après son activation.";

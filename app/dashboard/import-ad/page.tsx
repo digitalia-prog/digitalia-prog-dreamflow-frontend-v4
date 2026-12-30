@@ -10,6 +10,7 @@ import AnalysisResults, { type AnalysisResult } from "./AnalysisResults";
 import SaveCreative from "@/components/SaveCreative";
 import LocalAuthorizedTabCapture from "@/components/LocalAuthorizedTabCapture";
 import { sanitizeVisualReport } from "@/lib/ugcVisualGuard";
+import { safeThumbnailDataUrl } from "@/lib/libraryThumbnail";
 import PrintCreativeReport from "@/components/PrintCreativeReport";
 import VideoIntelligenceCoverage from "@/components/VideoIntelligenceCoverage";
 import AdPerformanceForVideo from "@/components/AdPerformanceForVideo";
@@ -163,6 +164,7 @@ setMounted(true);
   const [status, setStatus] = useState<AnalysisStatus>("preparing");
   const [message, setMessage] = useState("");
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
+  const [libraryThumbnail, setLibraryThumbnail] = useState("");
   const [forceVideo, setForceVideo] = useState(false);
   // UGC_LOCAL_INSTAGRAM_IMPORT_V190 — preserve local tests and gated direct capture.
   const [localMedia, setLocalMedia] = useState<{file: File; capture: boolean} | null>(null);
@@ -270,7 +272,7 @@ setMounted(true);
 
   function selectLocalMedia(media: {file: File; capture: boolean} | null) {
     setLocalMedia(media);
-    setAnalysisResult(null);
+    setAnalysisResult(null); setLibraryThumbnail("");
     setRecoveredPlaybackUrl("");
     setExtensionPlayerReady(false);
     setVerifiedPost(null);
@@ -308,7 +310,7 @@ setMounted(true);
       setStatus("error"); setMessage("Vidéo invalide : MP4, WebM, MOV, M4V ou MPEG, maximum 90 Mo."); return;
     }
     setStatus("analyzing"); setMessage("Traitement du fichier local : audio, images et DATA…");
-    setAnalysisResult(null); setExtensionPlayerReady(false); setRecoveredPlaybackUrl(""); setVerifiedPost(null);
+    setAnalysisResult(null); setLibraryThumbnail(""); setExtensionPlayerReady(false); setRecoveredPlaybackUrl(""); setVerifiedPost(null);
     const excerptNote = youtubeCapture && capture && ad.excerpt ? "Extrait limité aux 165 premières secondes de la vidéo YouTube. " : "";
     const provenance = capture
       ? excerptNote + "Capture autorisée d’un onglet, et non fichier original. Horodatages et variations de pixels relatifs à la capture : l’interface et les sons externes peuvent affecter les mesures. Ne pas aligner la rétention de la régie sur ces timecodes."
@@ -337,11 +339,13 @@ setMounted(true);
       visualForm.append("context",JSON.stringify({sourcePlatform:platform, platform, creativeType:"video", notes, adText:ad.adText || "", advertiserName:ad.advertiserName || "", callToAction:ad.callToAction || ""}));
       const rawVisual = await readJson(await fetch(`${worker}/visual-analyze-upload`,{method:"POST",headers:{"X-UGC-Upload-Ticket":tickets.visual},body:visualForm}),"Analyse visuelle");
       if (!rawVisual.visualAnalysisAvailable) throw new Error("Le fichier local n’a pas fourni d’images exploitables. Aucun rapport synchronisé créé.");
-      const visual = sanitizeVisualReport(rawVisual);
+      const {libraryThumbnail: preview, ...rawVisualReport} = rawVisual;
+      const visual = sanitizeVisualReport(rawVisualReport);
       if (visual.videoIntelligenceV16) visual.videoIntelligenceV16 = {...visual.videoIntelligenceV16, limitations:[...(Array.isArray(visual.videoIntelligenceV16.limitations) ? visual.videoIntelligenceV16.limitations : []),provenance]};
       const data = await readJson(await fetch("/api/analyze-upload",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({visualAnalysisAvailable:true,visualPayload:visual,transcript,transcriptSegments,platform,language,offer:ad.advertiserName || "",extraNotes:notes,uploadType:"video"})}),"Analyse créative");
       const diagnostic = data.diagnosticV15 ? {...data.diagnosticV15,limitations:[...(Array.isArray(data.diagnosticV15.limitations) ? data.diagnosticV15.limitations : []),provenance]} : data.diagnosticV15;
       const merged:AnalysisResult = {...data,...visual,diagnosticV15:diagnostic,transcript,transcriptSegments,analysisMode:transcript ? "video_audio" : "video_visual",sourceEvidence:extractDescriptionEvidence(ad.adText || "")};
+      setLibraryThumbnail(platform === "youtube" ? "" : safeThumbnailDataUrl(preview));
       setAnalysisResult(platform==="instagram" ? checkInstagram(merged,Boolean(ad.advertiserName?.trim() || ad.callToAction?.trim())) : merged);
       setStatus("success"); setMessage(audioFailed ? "Analyse visuelle reçue ; transcription indisponible." : "Analyse du fichier local reçue. Le lecteur et les preuves utilisent ce même fichier.");
     } catch (error) {
@@ -427,7 +431,7 @@ setMounted(true);
 
     setStatus("analyzing");
     setMessage("UGC Growth prépare et analyse la publicité…");
-    setAnalysisResult(null);
+    setAnalysisResult(null); setLibraryThumbnail("");
     setRecoveredPlaybackUrl("");
     setVerifiedPost(null);
 
@@ -474,9 +478,10 @@ setMounted(true);
         );
       }
 
-      const {mediaPlaybackUrl,verifiedPost:postMetadata,...report}=result || {};
+      const {mediaPlaybackUrl,verifiedPost:postMetadata,libraryThumbnail:preview,...report}=result || {};
       setRecoveredPlaybackUrl(typeof mediaPlaybackUrl==="string"?mediaPlaybackUrl:"");
       if (postMetadata && typeof postMetadata==="object") setVerifiedPost(postMetadata);
+      setLibraryThumbnail(platform === "youtube" ? "" : safeThumbnailDataUrl(preview));
       setAnalysisResult(report);
       setStatus("success");
       setMessage(result?.analysisMode === "metadata_only"
@@ -782,7 +787,7 @@ if (!ad) {
                   checked={forceVideo}
                   onChange={(event) => {
                     setForceVideo(event.target.checked);
-                    setAnalysisResult(null);
+                    setAnalysisResult(null); setLibraryThumbnail("");
                     setStatus("ready");
                     setMessage("Type de créatif corrigé. Relance l’analyse pour utiliser ce choix.");
                   }}
@@ -909,7 +914,7 @@ if (!ad) {
           ) : null}
         </aside>
       </section>
-      {analysisResult && <SaveCreative previewFile={localVideoImport ? localMedia?.file : undefined} creative={{kind:"analysis",result:analysisResult,platform,advertiserName:resolvedAuthor,sourceUrl,creativeUrl:platform==="instagram"?"":creativeUrl,thumbnailUrl:videoPoster || (creativeIsImage ? posterUrl : ""),creativeType:isVideoCreative ? "video" : (ad.creativeType || "unknown"),adText:resolvedCaption,capturedAt:ad.capturedAt || ""}} />}
+      {analysisResult && <SaveCreative previewFile={localVideoImport ? localMedia?.file : undefined} creative={{kind:"analysis",result:analysisResult,platform,advertiserName:resolvedAuthor,sourceUrl,creativeUrl:platform==="instagram"?"":creativeUrl,thumbnailDataUrl:libraryThumbnail,thumbnailUrl:videoPoster || (creativeIsImage ? posterUrl : ""),creativeType:isVideoCreative ? "video" : (ad.creativeType || "unknown"),adText:resolvedCaption,capturedAt:ad.capturedAt || ""}} />}
       {analysisResult && <PrintCreativeReport result={analysisResult} name={resolvedAuthor || platformLabel} />}
       {analysisResult && isVideoCreative && !extensionPlayerReady && !localVideoImport && (
         <div className="rounded-2xl border border-white/10 p-4 text-sm text-white/70">

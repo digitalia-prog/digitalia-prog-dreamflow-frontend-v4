@@ -1,3 +1,4 @@
+import { authorizePuce, readPuceBody, puceVideoBody, enforcePuceDailyQuota } from "@/lib/puceBridge";
 import sharp from "sharp";
 import { workerFetch } from "@/lib/workerFetch";
 import { enforceBetaQuota } from "@/lib/betaQuotaGuard";
@@ -581,16 +582,28 @@ async function analyzeMetaMetadataOnly(body: any, language: string, reason: stri
 
 export async function POST(req: Request) {
   try {
-    const sessionClient = await createSessionClient();
-    const { data: { user: authenticatedUser }, error: sessionError } = await sessionClient.auth.getUser();
-    if (sessionError || !authenticatedUser) {
-      return NextResponse.json({ error: "Session requise. Reconnectez-vous." }, { status: 401 });
+    // PUCE_BRIDGE_V1 — separate credential and quota. Ordinary user auth is unchanged.
+    let body;
+    const puceToken = req.headers.get("x-puce-token");
+    if (puceToken !== null) {
+      if (!authorizePuce(puceToken)) return NextResponse.json({ error: "Puce non autorisé." }, { status: 401 });
+      let raw: unknown;
+      try { raw = await readPuceBody(req); } catch { return NextResponse.json({ error: "Corps invalide." }, { status: 400 }); }
+      const accepted = puceVideoBody(raw);
+      if (!accepted) return NextResponse.json({ error: "Source vidéo non prise en charge par le pont Puce." }, { status: 422 });
+      const denied = await enforcePuceDailyQuota();
+      if (denied) return denied;
+      body = accepted;
+    } else {
+      const sessionClient = await createSessionClient();
+      const { data: { user: authenticatedUser }, error: sessionError } = await sessionClient.auth.getUser();
+      if (sessionError || !authenticatedUser) {
+        return NextResponse.json({ error: "Session requise. Reconnectez-vous." }, { status: 401 });
+      }
+      const quotaDenied = await enforceBetaQuota(`beta:analyze-video:user:${authenticatedUser.id}`, 5);
+      if (quotaDenied) return quotaDenied;
+      body = await req.json();
     }
-
-    const quotaDenied = await enforceBetaQuota(`beta:analyze-video:user:${authenticatedUser.id}`, 5);
-    if (quotaDenied) return quotaDenied;
-
-    const body = await req.json();
     let { url } = body;
     // Known social page wins over form defaults. CDN URLs may carry declared extension source.
     const detectedSource = detectPlatform(String(body?.sourceUrl || url || ""));

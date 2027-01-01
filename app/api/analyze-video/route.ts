@@ -710,7 +710,9 @@ export async function POST(req: Request) {
     );
     let reelSource: "visual" | "audio" | undefined;
     if (privateReel && !visualAnalysis.visualAnalysisAvailable) {
-      const recovery=await recoverShortReel(url,language,mediaDeadline,transcribeWithSupadata);
+      const reference=req.headers.get("x-puce-reference-seconds");
+      const recovery=await recoverShortReel(url,language,mediaDeadline,transcribeWithSupadata,
+        reference===null ? undefined : Number(reference));
       if (recovery.kind==="failed") {
         return NextResponse.json({error:"Lecture du Reel indisponible.",reelReason:recovery.reason,fallback:"upload"},{status:422});
       }

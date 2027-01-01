@@ -18,7 +18,7 @@ function load(file,imports,fetch,key){
     process:{env:{SUPADATA_API_KEY:key}},setTimeout:fn=>fn(),console:{warn(){},info(){}}});
   return exports;
 }
-async function run({source=url,withToken=true,accepted=true,apiKey="mock",metadata=meta,
+async function run({source=url,withToken=true,windowSeconds,accepted=true,apiKey="mock",metadata=meta,
   metadataStatus=200,visual=false,frames=scenes,quota=false,extractStatus=202,jobId="valid_1",segments=[],workerError=false}={}){
   const requests=[];
   const fetch=async(endpoint,options)=>{
@@ -57,7 +57,7 @@ async function run({source=url,withToken=true,accepted=true,apiKey="mock",metada
   };
   const {POST}=load("app/api/analyze-video/route.ts",imports,fetch,apiKey);
   const res=await POST(new Request("https://example.test/api/analyze-video",{method:"POST",
-    headers:withToken?{"x-puce-token":"test"}:{},body:JSON.stringify({platform:"instagram",sourcePlatform:"instagram",creativeType:"video",url:source,sourceUrl:source,language:"French"})}));
+    headers:{...(withToken?{"x-puce-token":"test"}:{}),...(windowSeconds?{"x-puce-reference-seconds":windowSeconds}:{})},body:JSON.stringify({platform:"instagram",sourcePlatform:"instagram",creativeType:"video",url:source,sourceUrl:source,language:"French"})}));
   return {status:res.status,result:await res.json(),requests};
 }
 
@@ -102,4 +102,24 @@ test("no other post, non-video, excessive duration, profile, access refusal or q
   const r=await run({jobId:"../other"});
   assert.equal(r.status,422);
   assert.equal(r.requests.some(p=>p.includes("other")),false);
+});
+
+test("an authenticated short reference bounds timing without substituting captions or copying the duration",async()=>{
+  const r=await run({windowSeconds:"12.3",frames:[...scenes,{seconds:14,visible:true,observation:"unrelated"}]});
+  assert.equal(r.status,200);
+  assert.deepEqual(r.requests,["/v1/extract","/v1/extract/valid_1"]);
+  assert.equal(r.result.visualTimeline.length,2);
+  assert.equal(r.result.durationSeconds,undefined);
+  for(const windowSeconds of ["0","90","bad"]){
+    const bad=await run({windowSeconds});
+    assert.equal(bad.status,422);
+    assert.deepEqual(bad.requests,[]);
+  }
+  assert.deepEqual((await run({windowSeconds:"12.3",withToken:false})).requests,[]);
+});
+test("handle missing permalinks only with a matching ID, never a contradictory one",async()=>{
+  const byId={...meta,url:undefined,id:"CaSe1234"};
+  assert.equal((await run({metadata:byId})).status,200);
+  assert.equal((await run({metadata:{...byId,url:url.toLowerCase()}})).status,422);
+  assert.equal((await run({metadata:{...byId,id:"ABCXYZ"}})).status,422);
 });

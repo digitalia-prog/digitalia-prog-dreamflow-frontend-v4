@@ -19,7 +19,7 @@ function load(file,imports,fetch,key){
   return exports;
 }
 async function run({source=url,withToken=true,windowSeconds,accepted=true,apiKey="mock",metadata=meta,
-  metadataStatus=200,visual=false,frames=scenes,quota=false,extractStatus=202,jobId="valid_1",segments=[],workerError=false}={}){
+  metadataStatus=200,visual=false,frames=scenes,quota=false,extractStatus=202,jobId="valid_1",segments=[],workerError=false,analysisError=false}={}){
   const requests=[];
   const fetch=async(endpoint,options)=>{
     assert.equal(options.headers["x-api-key"],apiKey);
@@ -45,7 +45,7 @@ async function run({source=url,withToken=true,windowSeconds,accepted=true,apiKey
     "@/lib/supabase/server":{createClient:()=>({auth:{getUser:()=>({data:{user:{id:"test"}}})}})},
     "@/lib/betaQuotaGuard":{enforceBetaQuota:()=>null},
     "@/lib/adniaQualityReview":{reviewCreativeAnalysis:({analysis})=>({analysis})},
-    "@/lib/adniaVideoAnalysis":{visualEvidenceForAnalysis:()=>"", analyzeTranscript:()=>({summary:"ok"})},
+    "@/lib/adniaVideoAnalysis":{visualEvidenceForAnalysis:()=>"", analyzeTranscript:()=>{if(analysisError)throw Error("hidden");return {summary:"ok"};}},
     "@/lib/ugcVisualGuard":{sanitizeVisualReport:obj=>obj},
     "@/lib/ugcInstagramCapture":{cleanInstagramCapture:obj=>obj},
     "@/lib/creativeSourceEvidence":{extractDescriptionEvidence:()=>[]},
@@ -122,4 +122,16 @@ test("handle missing permalinks only with a matching ID, never a contradictory o
   assert.equal((await run({metadata:byId})).status,200);
   assert.equal((await run({metadata:{...byId,url:url.toLowerCase()}})).status,422);
   assert.equal((await run({metadata:{...byId,id:"ABCXYZ"}})).status,422);
+});
+
+test("strategy outage preserves timed observations only for the authenticated private bridge",async()=>{
+  const r=await run({windowSeconds:"12.3",analysisError:true});
+  assert.equal(r.status,200);
+  assert.equal(r.result.readingOnly,true);
+  assert.equal(r.result.visualTimeline.length,2);
+  assert.equal(r.result.reelSource,"visual");
+  assert.equal(r.result.summary,undefined);
+  assert.equal(JSON.stringify(r.result).includes("hidden"),false);
+  assert.equal((await run({analysisError:true,withToken:false,visual:true})).status,500);
+  assert.equal((await run({analysisError:true,accepted:false})).status,401);
 });

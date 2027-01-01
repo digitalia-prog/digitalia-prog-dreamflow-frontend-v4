@@ -583,6 +583,9 @@ async function analyzeMetaMetadataOnly(body: any, language: string, reason: stri
 }
 
 export async function POST(req: Request) {
+  // Retain only validated, timed readings for the authenticated bridge, never credentials or source URLs.
+  let privateReading: Record<string,unknown> | undefined;
+  let stage="source";
   try {
     // PUCE_BRIDGE_V1 — separate credential and quota. Ordinary user auth is unchanged.
     let body;
@@ -742,7 +745,7 @@ export async function POST(req: Request) {
         verifiedPost={advertiserName:analysisContext.advertiserName,adText:analysisContext.adText};
       }
       try {const u=new URL(recoveredMediaUrl||"");if(u.protocol==="https:"&&!u.username&&!u.password&&(!u.port||u.port==="443")&&["cdninstagram.com","fbcdn.net"].some(h=>u.hostname===h||u.hostname.endsWith("."+h)))mediaPlaybackUrl=u.href;}catch{}
-      console.info("[UGC Growth] Instagram même média",{audio:recoveredAudioStatus||"worker_update_required",readerCandidate:Boolean(mediaPlaybackUrl)});
+      if (!reelSource) console.info("[UGC Growth] Instagram même média",{audio:recoveredAudioStatus||"worker_update_required",readerCandidate:Boolean(mediaPlaybackUrl)});
     }
     if (!transcript.trim() && !visualAnalysis.visualAnalysisAvailable) {
       if (instagramVideo) return NextResponse.json({error:"Le média de cette publication Instagram n’a pas pu être vérifié. Importez le fichier original autorisé.",fallback:"upload"},{status:422});
@@ -754,6 +757,18 @@ export async function POST(req: Request) {
     }
     
 
+    if (privateReel) {
+      const timeline=(visualReport.visualTimeline || []).filter(t=>t?.evidence==="observed" &&
+        typeof t.observation==="string" && t.observation.trim() && typeof t.timecode==="string" &&
+        /^[0-9]{1,3}:[0-5][0-9](?:[.][0-9]+)?$/.test(t.timecode))
+        .slice(0,12).map(t=>({timecode:t.timecode,observation:t.observation.slice(0,350),evidence:"observed"}));
+      if (timeline.length || transcriptSegments.length) {
+        privateReading={platform:"instagram",analysisMode:transcriptSegments.length?"video_audio":"video_visual",
+          visualAnalysisAvailable:!!timeline.length,visualTimeline:timeline,transcriptSegments,
+          ...(reelSource ? {reelSource} : {}),readingOnly:true};
+      }
+    }
+    stage="analysis";
     const networkReview = /^(?:instagram(?:reels?)?|ig|tiktok(?:ads)?|youtube(?:shorts?)?|yt(?:shorts?)?|meta(?:ads(?:library)?)?|facebook(?:ads|reels?)?|fb)$/i.test(String(analysisContext.sourcePlatform || platform).replace(/[\s_-]+/g,""));
     const {libraryThumbnail: _preview, ...visualForAnalysis} = visualAnalysis;
     const visualContext = visualEvidenceForAnalysis(
@@ -779,6 +794,7 @@ export async function POST(req: Request) {
       mode: "CREATOR",
     });
 
+    stage="review";
     const { analysis, qualityReview } = await reviewCreativeAnalysis({
       openai,
       analysis: firstResult,
@@ -790,6 +806,7 @@ export async function POST(req: Request) {
       language: normalizeOutputLanguage(language),
     });
 
+    stage="response";
     return NextResponse.json({
       platform: analysisContext.sourcePlatform || platform,
       language: normalizeOutputLanguage(language),
@@ -806,6 +823,13 @@ export async function POST(req: Request) {
       transcript,
     });
   } catch (err: any) {
+    if (privateReading) {
+      console.warn("[UGC Growth] Timed reading only",{stage,status:Number.isInteger(err?.status)?err.status:0});
+      return NextResponse.json(privateReading,{headers:{"Cache-Control":"no-store"}});
+    }
+    if (req.headers.has("x-puce-token")) {
+      return NextResponse.json({error:"Lecture indisponible."},{status:500});
+    }
     return NextResponse.json(
       { error: err.message || "Erreur serveur" },
       { status: 500 }

@@ -1,4 +1,5 @@
 import { authorizePuce, readPuceBody, puceVideoBody, enforcePuceDailyQuota } from "@/lib/puceBridge";
+import { recoverShortReel } from "@/lib/puceReel";
 import sharp from "sharp";
 import { workerFetch } from "@/lib/workerFetch";
 import { enforceBetaQuota } from "@/lib/betaQuotaGuard";
@@ -168,28 +169,27 @@ async function transcribeVideoUrl(
   return data?.transcript || "";
 }
 
-async function transcribeYoutubeWithSupadata(
+async function transcribeWithSupadata(
   url: string,
-  segments: Array<{start: number; end: number; text: string}>
+  segments: Array<{start: number; end: number; text: string}>,
+  deadline = Date.now() + 35000
 ): Promise<string> {
   if (!process.env.SUPADATA_API_KEY) {
     throw new Error("SUPADATA_API_KEY manquante");
   }
 
-  const videoId = extractYoutubeVideoId(url);
-
-  if (!videoId) {
-    throw new Error("Lien YouTube invalide");
+  if (!/^https:\/\/www\.instagram\.com\/reel\/[\w-]{5,40}\/$/.test(url) && !extractYoutubeVideoId(url)) {
+    throw new Error("Lien vidéo invalide");
   }
 
   // One bounded budget for both the initial request and async job polling.
   // Try native captions first, then generated transcription; do not request translation.
-  const deadline = Date.now() + 35000;
   const fetchTranscript = async (endpoint: string) => {
     const remaining = deadline - Date.now();
     if (remaining <= 0) throw new Error("Supadata transcript timeout");
     const response = await fetch(endpoint, {
       headers: { "x-api-key": process.env.SUPADATA_API_KEY! },
+      redirect: "error",
       cache: "no-store",
       signal: AbortSignal.timeout(remaining),
     });
@@ -333,13 +333,15 @@ async function analyzeVideoVisuallySafe(
   url: string,
   transcript: string,
   language: string,
-  context: AnalysisContext
+  context: AnalysisContext,
+  signal?: AbortSignal
 ): Promise<VisualAnalysisPayload> {
   try {
     const response = await workerFetch(`${VIDEO_WORKER_URL}/visual-analyze`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url, transcript, language, context }),
+      signal,
       cache: "no-store",
     });
 
@@ -679,7 +681,7 @@ export async function POST(req: Request) {
     try {
       if (!instagramVideo) transcript =
         platform === "youtube"
-          ? await transcribeYoutubeWithSupadata(url, transcriptSegments)
+          ? await transcribeWithSupadata(url, transcriptSegments)
           : await transcribeVideoUrl(url, transcriptSegments);
     } catch (err: any) {
       const reason = err instanceof Error && /^Supadata (?:transcript unavailable \(\d{3}\)|transcript timeout|invalid job ID|transcript job failed|invalid job status|transcript job not completed within analysis budget)$/.test(err.message) ? err.message : err instanceof Error ? err.name : "UnknownError";
@@ -701,12 +703,27 @@ export async function POST(req: Request) {
           creativeType: body?.creativeType || "video",
         };
 
-    const visualAnalysis = await analyzeVideoVisuallySafe(
-      url,
-      transcript,
-      language,
-      analysisContext
+    const privateReel = puceToken !== null && instagramVideo && url.startsWith("https://www.instagram.com/reel/");
+    const mediaDeadline = Date.now()+70000;
+    let visualAnalysis = await analyzeVideoVisuallySafe(
+      url, transcript, language, analysisContext, privateReel ? AbortSignal.timeout(16000) : undefined
     );
+    let reelSource: "visual" | "audio" | undefined;
+    if (privateReel && !visualAnalysis.visualAnalysisAvailable) {
+      const recovery=await recoverShortReel(url,language,mediaDeadline,transcribeWithSupadata);
+      if (recovery.kind==="failed") {
+        return NextResponse.json({error:"Lecture du Reel indisponible.",reelReason:recovery.reason,fallback:"upload"},{status:422});
+      }
+      reelSource=recovery.kind;
+      if (recovery.kind==="visual") {
+        visualAnalysis={visualAnalysisAvailable:true, visualTimeline:recovery.timeline,
+          durationSeconds:recovery.duration,visualAnalysisNote:"Repères visuels IA indicatifs. Audio non analysé."};
+      } else {
+        transcriptSegments.push(...recovery.segments);
+        transcript=recovery.segments.map(s=>s.text).join(" ");
+        visualAnalysis={visualAnalysisAvailable:false,visualAnalysisNote:"Transcription seule. Images indisponibles."};
+      }
+    }
     const {recoveredTranscript,recoveredTranscriptSegments,recoveredAudioStatus,recoveredMediaUrl,recoveredPost,libraryThumbnail,...visualReport}=visualAnalysis;
     let mediaPlaybackUrl="";
     let verifiedPost: {advertiserName?:string;adText?:string} | undefined;
@@ -778,7 +795,8 @@ export async function POST(req: Request) {
       ...(networkReview && !analysis.networkReading ? {creativeType:"",networkReading:{profile:"",cards:[]}} : {}),
       ...sanitizeVisualReport(visualReport),
       ...(sourcePlatform !== "youtube" && safeThumbnailDataUrl(libraryThumbnail) ? {libraryThumbnail: safeThumbnailDataUrl(libraryThumbnail)} : {}),
-      ...(instagramVideo ? {mediaPlaybackUrl, verifiedPost, audioRecoveryStatus:recoveredAudioStatus||"unavailable"} : {}),
+      ...(instagramVideo ? {mediaPlaybackUrl, verifiedPost, audioRecoveryStatus:reelSource==="audio"?"transcribed":recoveredAudioStatus||"unavailable"} : {}),
+      ...(reelSource ? {reelSource} : {}),
       analysisMode: transcript ? "video_audio" : "video_visual",
       qualityReview,
       transcriptSegments,

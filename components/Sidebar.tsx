@@ -180,7 +180,7 @@ export default function Sidebar({ userEmail = "", previewPath }: { userEmail?: s
       <aside className="ugc-sidebar sticky top-0 hidden h-screen w-[272px] shrink-0 border-r border-white/[0.07] bg-[#09090f]/95 px-4 py-2 [@media(min-height:900px)]:py-5 backdrop-blur-xl lg:flex lg:flex-col">
         <Link href="/dashboard/overview" className="mb-2 [@media(min-height:900px)]:mb-6 flex items-center gap-3 px-2">
           <span className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-violet-500 via-purple-600 to-fuchsia-600 shadow-[0_10px_35px_rgba(124,58,237,0.32)]">
-            <span className="absolute inset-[1px] rounded-[15px] bg-white/[0.08]" />
+            <span aria-hidden="true" className="ugc-logo-overlay absolute inset-[1px] rounded-[15px] bg-white/[0.08]" />
             <span className="relative text-sm font-black tracking-tight text-white">UG</span>
           </span>
 

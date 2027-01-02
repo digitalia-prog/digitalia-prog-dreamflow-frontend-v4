@@ -385,3 +385,5 @@ html[data-theme="light"] .ugc-dashboard-main :where([class~="bg-[#12131d]"]) { b
   html[data-theme="light"] .ugc-landing h1 { font-size:36px; line-height:1.12; }
   html[data-theme="light"] .ugc-mobile-nav :where([class~="text-[9px]"]) { font-size:9px; }
 }
+
+html[data-theme="light"] .ugc-logo-overlay { background-color:rgba(255,255,255,.08); }

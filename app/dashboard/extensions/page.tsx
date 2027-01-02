@@ -21,7 +21,7 @@ export default function ExtensionsPage() {
       <h2 className="text-xl font-semibold tracking-tight text-white">Ouvrir une plateforme</h2>
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {platforms.map(([name, status, action, href, description]) => (
-          <article key={name} className="ugc-platform-card rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-5">
+          <article key={name} className="ugc-platform-card flex flex-col rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-5">
             <div className="flex items-center justify-between">
               <span data-platform={name} className="ugc-platform-icon flex h-12 w-12 items-center justify-center rounded-xl bg-violet-500/10 text-lg font-black text-violet-300">{name[0]}</span>
               <span className={`rounded-full border px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.12em] ${status === "Beta" ? "border-amber-400/10 bg-amber-400/[0.07] text-amber-300" : "border-emerald-400/10 bg-emerald-400/[0.07] text-emerald-300"}`}>
@@ -29,9 +29,9 @@ export default function ExtensionsPage() {
               </span>
             </div>
             <h2 className="mt-5 text-base font-semibold text-white">{name}</h2>
-            <p className="mt-2 min-h-[60px] text-sm leading-6 text-white/70">{description}</p>
-            <a href={href} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-10 items-center text-sm font-semibold text-violet-300 hover:text-violet-200">
-              Ouvrir {action} →
+            <p className="mt-2 flex-1 text-sm leading-6 text-white/70">{description}</p>
+            <a href={href} target="_blank" rel="noreferrer" aria-label={`Ouvrir ${action}`} className="mt-4 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-violet-300 hover:text-violet-200">
+              Ouvrir {name} <span aria-hidden="true">→</span>
             </a>
           </article>
         ))}

@@ -2,7 +2,7 @@
 import ThemeToggle from "@/components/ThemeToggle";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { readPreferredLocale, savePreferredLocale } from "@/lib/ugcReportLocale";
 
 type Lang = "fr" | "en" | "ar" | "es" | "zh";
@@ -669,9 +669,10 @@ function LangButton({
   return (
     <button
       type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={cx(
-        "rounded-full border px-3 py-1 text-xs transition",
+        "inline-flex min-h-10 min-w-10 items-center justify-center rounded-full border px-3 py-1 text-xs transition",
         active
           ? "border-purple-500/40 bg-purple-500/20 text-white"
           : "border-white/10 bg-white/5 text-white/70 hover:border-white/20 hover:text-white"
@@ -690,6 +691,17 @@ export default function Landing() {
   const [betaEmail, setBetaEmail] = useState("");
   const [betaLoading, setBetaLoading] = useState(false);
   const [betaError, setBetaError] = useState("");
+  const gate = useRef<HTMLDialogElement>(null);
+  const gateTrigger = useRef<HTMLButtonElement>(null);
+  const emailField = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const dialog = gate.current;
+    if (!dialog) return;
+    if (showEmailGate && !dialog.open) { dialog.showModal(); emailField.current?.focus(); }
+    else if (!showEmailGate && dialog.open) dialog.close();
+  }, [showEmailGate]);
+  function closeGate() { if (betaLoading) return; gate.current?.close(); setShowEmailGate(false); setBetaError(""); setBetaEmail(""); gateTrigger.current?.focus(); }
+  const emailLabel = {fr:"Adresse e-mail",en:"Email address",ar:"البريد الإلكتروني",es:"Correo electrónico",zh:"电子邮箱"}[lang];
 
   // UGC_LANDING_MULTILINGUAL_V190_FINAL
   const t = useMemo(() => dict[lang], [lang]);
@@ -720,6 +732,7 @@ export default function Landing() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ email: betaEmail.trim() }),
+        signal: AbortSignal.timeout(20000),
       });
 
       const data = await r.json();
@@ -751,25 +764,25 @@ export default function Landing() {
           </div>
         </div>
 
-        <nav className="hidden items-center gap-4 text-sm md:flex">
-          <a href="#features" className="text-white/70 hover:text-white">
+        <nav aria-label={t.navFeatures} className="hidden items-center gap-4 text-sm md:flex">
+          <a href="#features" className="inline-flex min-h-11 items-center text-white/70 hover:text-white">
             {t.navFeatures}
           </a>
-          <a href="#pricing" className="text-white/70 hover:text-white">
+          <a href="#pricing" className="inline-flex min-h-11 items-center text-white/70 hover:text-white">
             {t.navPricing}
           </a>
-          <a href="#faq" className="text-white/70 hover:text-white">
+          <a href="#faq" className="inline-flex min-h-11 items-center text-white/70 hover:text-white">
             {t.navFAQ}
           </a>
-          <Link href="/feedback" className="text-white/70 hover:text-white">
+          <Link href="/feedback" className="inline-flex min-h-11 items-center text-white/70 hover:text-white">
             {t.navFeedback}
           </Link>
-          <Link href="/terms" className="text-white/70 hover:text-white">
+          <Link href="/terms" className="inline-flex min-h-11 items-center text-white/70 hover:text-white">
             {t.navTerms}
           </Link>
         </nav>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {(Object.keys(langLabel) as Lang[]).map((l) => (
             <LangButton
               key={l}
@@ -797,27 +810,24 @@ export default function Landing() {
             {t.heroSubtitle}
           </p>
 
-          <div className="mt-8 flex flex-wrap gap-4">
+          <div className="mt-7 flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
             <button
+              ref={gateTrigger}
+              type="button"
+              aria-haspopup="dialog"
               onClick={() => setShowEmailGate(true)}
-              className="rounded-xl bg-purple-600 px-6 py-3 font-semibold text-white hover:bg-purple-700"
+              className="inline-flex min-h-12 items-center justify-center rounded-xl bg-purple-600 px-6 py-3 font-semibold text-white hover:bg-purple-700"
             >
               {t.ctaDashboard}
             </button>
 
             <a
               href="#features"
-              className="rounded-xl border border-white/15 bg-white/5 px-6 py-3 font-semibold text-white/90 hover:border-white/25"
+              className="inline-flex min-h-12 items-center justify-center rounded-xl border border-white/15 bg-white/5 px-5 py-3 text-center font-semibold text-white/90 hover:border-white/25"
             >
               {t.ctaOffers}
             </a>
 
-            <Link
-              href="/terms"
-              className="rounded-xl border border-white/15 bg-white/5 px-6 py-3 font-semibold text-white/90 hover:border-white/25"
-            >
-              {t.ctaTerms}
-            </Link>
           </div>
 
           <div className="ugc-landing-workflow mt-10 grid gap-4 md:grid-cols-3">
@@ -940,7 +950,7 @@ export default function Landing() {
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-6 py-10 text-sm text-white/60 md:flex-row md:items-center md:justify-between">
           <div>{t.footer}</div>
           <div className="flex gap-4">
-            <Link href="/terms" className="hover:text-white">
+            <Link href="/terms" className="inline-flex min-h-11 items-center hover:text-white">
               {t.navTerms}
             </Link>
             <Link href="/feedback" className="hover:text-white">
@@ -950,51 +960,24 @@ export default function Landing() {
         </div>
       </footer>
 
-      {showEmailGate && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 px-4">
-          <div className="w-full max-w-md rounded-3xl border border-white/10 bg-[#111118] p-6 text-white shadow-2xl">
-            <h3 className="text-2xl font-bold">{t.gateTitle}</h3>
-            <p className="mt-2 text-white/70">
-              {t.gateIntro}
-            </p>
-
-            <div className="mt-5 space-y-3">
-              <input
-                type="email"
-                placeholder={t.gateEmail} aria-label={t.gateEmail} dir="ltr"
-                value={betaEmail}
-                onChange={(e) => setBetaEmail(e.target.value)}
-                className="w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-white/40"
-              />
-
-              {betaError ? (
-                <div className="text-sm text-red-400">{betaError}</div>
-              ) : null}
-
-              <div className="flex gap-3">
-                <button
-                  onClick={() => {
-                    setShowEmailGate(false);
-                    setBetaError("");
-                    setBetaEmail("");
-                  }}
-                  className="flex-1 rounded-xl border border-white/15 px-4 py-3 text-white/80 hover:border-white/30 hover:text-white"
-                >
-                  {t.gateCancel}
-                </button>
-
-                <button
-                  onClick={submitBetaAccess}
-                  disabled={betaLoading}
-                  className="flex-1 rounded-xl bg-violet-600 px-4 py-3 font-semibold text-white hover:bg-violet-500 disabled:opacity-60"
-                >
-                  {betaLoading ? t.gateBusy : t.gateSubmit}
-                </button>
-              </div>
-            </div>
+      <dialog ref={gate} aria-labelledby="gate-title" aria-describedby="gate-intro" onCancel={event => {event.preventDefault(); closeGate();}} onClose={() => setShowEmailGate(false)}
+        className="ugc-dialog fixed inset-0 m-auto max-h-[calc(100dvh-32px)] w-[calc(100%-32px)] max-w-md overflow-y-auto rounded-3xl border border-white/10 bg-[#111118] p-6 text-white shadow-2xl">
+        <h2 id="gate-title" className="text-2xl font-bold">{t.gateTitle}</h2>
+        <p id="gate-intro" className="mt-2 text-sm leading-6 text-white/70">{t.gateIntro}</p>
+        <form className="mt-5 space-y-4" aria-busy={betaLoading} onSubmit={event => {event.preventDefault(); void submitBetaAccess();}}>
+          <label htmlFor="beta-email" className="block text-sm font-semibold text-white/80">{emailLabel}</label>
+          <input ref={emailField} id="beta-email" type="email" autoComplete="email" required placeholder={t.gateEmail} dir="ltr" value={betaEmail} disabled={betaLoading}
+            aria-invalid={Boolean(betaError)} aria-describedby={betaError ? "gate-error" : undefined}
+            onChange={event => {setBetaEmail(event.target.value); setBetaError("");}}
+            className="min-h-12 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-white/40"/>
+          {betaError && <p id="gate-error" role="alert" className="text-sm text-red-400">{betaError}</p>}
+          <div className="flex flex-wrap gap-3">
+            <button type="button" disabled={betaLoading} onClick={closeGate} className="min-h-12 flex-1 rounded-xl border border-white/15 px-4 py-3 text-white/80 hover:border-white/30 disabled:opacity-60">{t.gateCancel}</button>
+            <button type="submit" disabled={betaLoading} className="min-h-12 flex-1 rounded-xl bg-violet-600 px-4 py-3 font-semibold text-white hover:bg-violet-500 disabled:opacity-60">{betaLoading ? t.gateBusy : t.gateSubmit}</button>
           </div>
-        </div>
-      )}
+          <Link href="/terms" className="inline-flex min-h-10 items-center text-xs text-white/65 underline">{t.ctaTerms}</Link>
+        </form>
+      </dialog>
     </main>
   );
 }

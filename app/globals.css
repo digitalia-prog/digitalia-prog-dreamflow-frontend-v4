@@ -387,3 +387,14 @@ html[data-theme="light"] .ugc-dashboard-main :where([class~="bg-[#12131d]"]) { b
 }
 
 html[data-theme="light"] .ugc-logo-overlay { background-color:rgba(255,255,255,.08); }
+
+/* Accessible modal and mobile navigation refinements. */
+.ugc-dialog:not([open]) { display:none; }
+.ugc-dialog::backdrop { background:rgba(22,18,35,.64); backdrop-filter:blur(4px); }
+html[data-theme="light"] .ugc-dialog { background:#fff; color:#24212e; }
+html[data-theme="light"] .ugc-dashboard-main .ugc-platform-card h2 { color:var(--ugc-text); }
+html[data-theme="light"] .ugc-more-dialog a[aria-current="page"] { color:#4c1d95; background:#ede7fa; }
+html[data-theme="light"] .ugc-more-button:hover { color:#5b21b6;background:#ede7fa; }
+.ugc-mobile-nav > button { min-height:54px; }
+.ugc-mobile-nav > a, .ugc-mobile-nav > button { font-size:11px; }
+.ugc-theme-toggle { min-height:40px; }

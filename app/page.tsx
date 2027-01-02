@@ -1,5 +1,6 @@
 "use client";
 import ThemeToggle from "@/components/ThemeToggle";
+import LandingCreativeCarousel from "@/components/LandingCreativeCarousel";
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -829,6 +830,8 @@ export default function Landing() {
             </a>
 
           </div>
+
+          <LandingCreativeCarousel lang={lang} />
 
           <div className="ugc-landing-workflow mt-10 grid gap-4 md:grid-cols-3">
             <div className="rounded-2xl border border-white/10 bg-black/20 p-5">

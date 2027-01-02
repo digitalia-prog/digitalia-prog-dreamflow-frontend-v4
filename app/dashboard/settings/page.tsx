@@ -57,6 +57,7 @@ export default function SettingsPage() {
           (En bêta : stockage local sur ton navigateur.)
         </p>
 
+        <div className="mt-6 rounded-xl border border-white/10 p-4"><a className="font-semibold text-violet-300 underline" href="/dashboard/settings/privacy">Confidentialité et données personnelles / Privacy</a><p className="mt-2 text-sm text-white/65">Exporter votre bibliothèque, exercer vos droits et gérer les médias externes.</p></div>
         <div className="mt-8 space-y-5">
           <Field
             label="Lien Notion"

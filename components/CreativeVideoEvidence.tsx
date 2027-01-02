@@ -1,4 +1,5 @@
 "use client";
+import { mediaAllowed, MediaConsentNotice, useMediaConsent } from "@/components/ConsentProvider";
 import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { TimedAdChart } from "@/components/AdMeasuredCharts";
 import VideoMeasuredChart, { evidenceClock, finite, type MeasuredSample } from "@/components/VideoMeasuredChart";
@@ -26,6 +27,8 @@ export function diagnosticSource(result:Evidence) {
 export default function CreativeVideoEvidence({result,videoSrc,youtubeVideoId,onPlayerReady,seekRef,sourcePlatform="",videoName}: {
   result:Evidence;sourcePlatform?:string;videoName?:string;videoSrc?:string;youtubeVideoId?:string;onPlayerReady?:(ready:boolean)=>void;seekRef?:MutableRefObject<((n:number)=>void)|null>;
 }) {
+  const { externalMedia } = useMediaConsent();
+  const mediaBlocked = youtubeVideoId ? !externalMedia : !!videoSrc && !mediaAllowed(videoSrc, externalMedia);
   const native=useRef<HTMLVideoElement>(null), mount=useRef<HTMLDivElement>(null), yt=useRef<any>(null);
   const readyCallback=useRef(onPlayerReady);
   useEffect(()=>{readyCallback.current=onPlayerReady;},[onPlayerReady]);
@@ -34,7 +37,7 @@ export default function CreativeVideoEvidence({result,videoSrc,youtubeVideoId,on
 
   useEffect(()=>{
     setReady(false);setSecond(0);setInspection(0);setLength(undefined);setError("");
-    if(!youtubeVideoId || !mount.current)return;
+    if(!externalMedia || !youtubeVideoId || !mount.current)return;
     const host=mount.current, w=window as any;
     let active=true, started=false, loaded=false, failed=false;
     if(!w.YT?.Player && !document.querySelector('script[src="https://www.youtube.com/iframe_api"]')){
@@ -52,13 +55,13 @@ export default function CreativeVideoEvidence({result,videoSrc,youtubeVideoId,on
     init();const timer=window.setInterval(()=>{init();if(!active||!loaded||failed)return;try{const t=yt.current?.getCurrentTime?.();if(finite(t))setSecond(t);const d=yt.current?.getDuration?.();if(finite(d)&&d>0)setLength(d);}catch{}},250);
     const timeout=window.setTimeout(()=>{if(active&&!loaded&&!failed)setError("Le lecteur ne répond pas encore. Ouvrez la source ou importez le MP4 original.");},15000);
     return()=>{active=false;window.clearInterval(timer);window.clearTimeout(timeout);try{yt.current?.destroy?.();}catch{}yt.current=null;host.replaceChildren();readyCallback.current?.(false);};
-  },[youtubeVideoId,videoSrc]);
+  },[youtubeVideoId,videoSrc,externalMedia]);
   // Native metadata may be loaded before the effect; re-check the real video element.
-  useEffect(()=>{if(youtubeVideoId)return;const v=native.current;if(!v)return;const update=()=>{const ok=v.readyState>=1&&finite(v.duration)&&v.duration>0&&!v.error;setReady(ok);if(ok)setLength(v.duration);};update();v.addEventListener("loadedmetadata",update);v.addEventListener("durationchange",update);return()=>{v.removeEventListener("loadedmetadata",update);v.removeEventListener("durationchange",update);readyCallback.current?.(false);};},[youtubeVideoId,videoSrc]);
+  useEffect(()=>{if(youtubeVideoId)return;const v=native.current;if(!v)return;const update=()=>{const ok=v.readyState>=1&&finite(v.duration)&&v.duration>0&&!v.error;setReady(ok);if(ok)setLength(v.duration);};update();v.addEventListener("loadedmetadata",update);v.addEventListener("durationchange",update);return()=>{v.removeEventListener("loadedmetadata",update);v.removeEventListener("durationchange",update);readyCallback.current?.(false);};},[youtubeVideoId,videoSrc,externalMedia]);
   const technical=result.videoIntelligenceV16;
   const measuredDuration=technical?.durationSeconds ?? result.durationSeconds;
   const differentDuration=finite(measuredDuration)&&measuredDuration>0&&finite(length)&&length>0&&Math.abs(length-measuredDuration)>Math.max(2,measuredDuration*0.05);
-  const synchronized=ready&&!differentDuration;
+  const synchronized=ready&&!differentDuration&&!mediaBlocked;
   useEffect(()=>{readyCallback.current?.(synchronized);},[synchronized]);
   function seek(t:number){if(!synchronized||!finite(t)||t<0)return;const target=finite(length)?Math.min(length,t):t;
     try{if(youtubeVideoId){yt.current?.seekTo?.(target,true);}else if(native.current){native.current.currentTime=target;}else return;setSecond(target);}catch{setReady(false);setError("Navigation indisponible sur ce lecteur.");}
@@ -85,7 +88,7 @@ export default function CreativeVideoEvidence({result,videoSrc,youtubeVideoId,on
       {technical?.limitations?.map((t,i)=><p key={i} className="mt-1 text-xs text-white/50">{t}</p>)}
     </div>
     </div>
-    {youtubeVideoId?<div ref={mount} className="aspect-video min-h-[200px] w-full overflow-hidden rounded-xl bg-black"/>:videoSrc?<video key={videoSrc} ref={native} src={videoSrc} controls playsInline preload="metadata" onTimeUpdate={e=>setSecond(e.currentTarget.currentTime)} onError={()=>{setReady(false);setError("Fichier non lisible depuis ce navigateur.");}} className="max-h-[460px] w-full rounded-xl bg-black"/>:<p className="text-xs text-white/55">Lecteur indisponible : la source n'a pas transmis de fichier vidéo lisible. Importez le MP4 original autorisé.</p>}
+    {mediaBlocked?<MediaConsentNotice/>:youtubeVideoId?<div ref={mount} className="aspect-video min-h-[200px] w-full overflow-hidden rounded-xl bg-black"/>:videoSrc?<video key={videoSrc} ref={native} src={videoSrc} controls playsInline preload="metadata" onTimeUpdate={e=>setSecond(e.currentTarget.currentTime)} onError={()=>{setReady(false);setError("Fichier non lisible depuis ce navigateur.");}} className="max-h-[460px] w-full rounded-xl bg-black"/>:<p className="text-xs text-white/55">Lecteur indisponible : la source n'a pas transmis de fichier vidéo lisible. Importez le MP4 original autorisé.</p>}
     {(videoSrc||youtubeVideoId)&&<p className="text-xs text-white/65">{synchronized?`Lecteur prêt · position ${evidenceClock(second)}`:differentDuration?"Durée différente du média analysé : synchronisation désactivée.":"Lecteur non synchronisé"}{error?` · ${error}`:""}</p>}
     <VideoIntelligenceTimeline scenes={scenes} speech={result.transcriptSegments} transcript={result.transcript} currentSecond={synchronized?second:undefined} onSeek={synchronized?seek:undefined}/>
     {!scenes.length&&!result.transcript?.trim()&&!(result.transcriptSegments||[]).length&&<p className="text-xs text-white/55">Aucune observation audio ou visuelle vérifiable à placer sur la chronologie.</p>}

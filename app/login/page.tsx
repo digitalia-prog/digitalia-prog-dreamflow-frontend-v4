@@ -5,12 +5,14 @@ import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { TERMS_VERSION } from "@/lib/legalConfig";
 
 type AuthMode = "login" | "signup";
 
 export default function LoginPage() {
   const router = useRouter();
   const [confirmationError, setConfirmationError] = useState(false);
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -26,6 +28,7 @@ export default function LoginPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (mode === "signup" && !acceptTerms) { setError("Vous devez accepter les conditions d’utilisation pour créer un compte."); return; }
     setLoading(true);
     setMessage("");
     setError("");
@@ -39,6 +42,7 @@ export default function LoginPage() {
           password,
           options: {
             emailRedirectTo: `${window.location.origin}/auth/callback`,
+            data: { terms_version: TERMS_VERSION, terms_accepted_at: new Date().toISOString() },
           },
         });
 
@@ -106,6 +110,7 @@ export default function LoginPage() {
               type="button"
               onClick={() => {
                 setMode(item);
+                setAcceptTerms(false);
                 setError("");
                 setMessage("");
               }}
@@ -161,6 +166,10 @@ export default function LoginPage() {
             />
           </label>
 
+          {mode === "signup" && <div className="space-y-3 rounded-xl border border-white/10 p-3 text-xs leading-5 text-white/75">
+            <label className="flex items-start gap-2"><input type="checkbox" required checked={acceptTerms} onChange={e => setAcceptTerms(e.target.checked)} className="mt-1 accent-violet-500" /><span>J’accepte les <Link href="/terms" target="_blank" rel="noopener" className="text-violet-300 underline">conditions générales d’utilisation</Link> (version {TERMS_VERSION}).</span></label>
+            <p>Les données nécessaires à mon compte sont traitées comme décrit dans la <Link href="/privacy" target="_blank" rel="noopener" className="text-violet-300 underline">politique de confidentialité</Link>.</p>
+          </div>}
           {mode === "login" && (
             <div className="text-right">
               <Link href="/forgot-password" className="text-sm text-violet-300 underline underline-offset-4 hover:text-violet-200">

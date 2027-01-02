@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import Sidebar from "@/components/Sidebar";
+import LegalFooter from "@/components/LegalFooter";
 import { createClient } from "@/lib/supabase/server";
 
 export default async function DashboardLayout({
@@ -29,6 +30,7 @@ export default async function DashboardLayout({
 
         <main className="ugc-dashboard-main min-w-0 flex-1 px-4 pb-28 pt-[88px] sm:px-6 lg:px-8 lg:pb-10 lg:pt-8 xl:px-10">
           {children}
+          <div className="mt-12"><LegalFooter dashboard /></div>
         </main>
       </div>
     </div>

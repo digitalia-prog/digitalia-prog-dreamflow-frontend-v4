@@ -232,8 +232,9 @@ export default function TermsPage() {
           </Section>
         </div>
 
+        <p className="mt-6 text-sm text-white/70">Consultez également la <Link href="/privacy" className="text-violet-300 underline">politique de confidentialité</Link>, les <Link href="/legal" className="text-violet-300 underline">mentions légales</Link> et la <Link href="/cookies" className="text-violet-300 underline">politique de cookies</Link>.</p>
         <p className="mt-10 text-xs text-white/50">
-          Dernière mise à jour : 06/05/2026 — © {new Date().getFullYear()} UGC
+          Dernière mise à jour : 02/01/2027 — © {new Date().getFullYear()} UGC
           GROWTH
         </p>
       </div>

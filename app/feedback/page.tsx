@@ -20,7 +20,7 @@ const initial: FormState = {
   rating: "5",
   subject: "",
   message: "",
-  consent: true,
+  consent: false,
 };
 
 export default function FeedbackPage() {
@@ -168,8 +168,9 @@ export default function FeedbackPage() {
                 onChange={(e) => update("consent", e.target.checked)}
                 className="mt-1"
               />
-              J’accepte d’être recontacté(e) au sujet de ce feedback.
+              J’accepte d’être recontacté(e) pour un suivi facultatif au sujet de ce feedback (hors réponse à ma demande).
             </label>
+            <p className="text-xs leading-5 text-white/65">Votre e-mail et votre message servent à traiter votre demande. Pour un droit RGPD, indiquez « Confidentialité » dans le sujet. <a href="/privacy" className="text-violet-300 underline">Politique de confidentialité</a>.</p>
 
             {err && <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm">{err}</div>}
             {ok && <div className="rounded-xl border border-green-500/30 bg-green-500/10 px-4 py-3 text-sm">{ok}</div>}

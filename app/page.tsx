@@ -965,6 +965,7 @@ export default function Landing() {
                 className="w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-white/40"
               />
 
+              <p className="text-xs leading-5 text-white/65">Votre e-mail sert à gérer votre demande d’accès. / Your email is used to manage your access request. <Link href="/privacy" className="text-violet-300 underline">Confidentialité / Privacy</Link>.</p>
               {betaError ? (
                 <div className="text-sm text-red-400">{betaError}</div>
               ) : null}

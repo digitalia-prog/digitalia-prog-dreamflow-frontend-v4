@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 type Body = {
+  name?: string;
   email?: string;
   role?: string;
   rating?: number;
@@ -47,6 +48,7 @@ async function sendEmailIfConfigured(
     "Nouveau feedback UGC Growth",
     "--------------------------",
     `Email: ${payload.email}`,
+    `Nom: ${payload.name || "-"}`,
     `Rôle: ${payload.role || "-"}`,
     `Note: ${payload.rating || "-"}/5`,
     `Consentement: ${payload.consent ? "Oui" : "Non"}`,
@@ -71,12 +73,8 @@ async function sendEmailIfConfigured(
   });
 
   if (!res.ok) {
-    const err = await res.text().catch(() => "");
-    console.log("RESEND ERROR:", err);
-    return {
-      sent: false,
-      reason: `RESEND_ERROR: ${res.status} ${err}`,
-    };
+    console.warn("Feedback delivery failed", res.status);
+    return { sent: false, reason: "DELIVERY_FAILED" };
   }
 
   return { sent: true };
@@ -96,9 +94,18 @@ export async function POST(req: Request) {
       );
     }
 
-    const body = (await req.json()) as Body;
-
-    if (!body.email || !body.message) {
+    const raw = await req.json();
+    if (!raw || typeof raw !== "object") return NextResponse.json({ok:false,error:"Demande invalide"}, {status:400});
+    const body: Body = {
+      email: typeof raw.email === "string" ? raw.email.trim() : "",
+      name: typeof raw.name === "string" ? raw.name.trim().slice(0,120) : "",
+      message: typeof raw.message === "string" ? raw.message.trim() : "",
+      subject: typeof raw.subject === "string" ? raw.subject.replace(/[\r\n]/g, " ").trim().slice(0,150) : "",
+      role: typeof raw.role === "string" ? raw.role.slice(0,120) : "",
+      rating: (typeof raw.rating === "string" || typeof raw.rating === "number") && /^[1-5]$/.test(String(raw.rating)) ? Number(raw.rating) : undefined,
+      consent: raw.consent === true,
+    };
+    if (!body.email || !body.message || body.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email) || body.message.length > 10000) {
       return NextResponse.json(
         { ok: false, error: "Email et message requis" },
         { status: 400 }
@@ -118,15 +125,13 @@ export async function POST(req: Request) {
       message: body.message,
     });
 
-    return NextResponse.json({
-      ok: true,
-      emailResult,
-    });
+    if (!emailResult.sent) return NextResponse.json({ok:false,error:"Envoi temporairement indisponible. Réessayez."}, {status:503});
+    return NextResponse.json({ok:true});
   } catch (error: any) {
     return NextResponse.json(
       {
         ok: false,
-        error: error?.message || "Server error",
+        error: "Envoi temporairement indisponible.",
       },
       { status: 500 }
     );

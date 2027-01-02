@@ -348,7 +348,7 @@ export default function OverviewView({recentCreatives, libraryLoadError="", load
                   </span>
                 </div>
                 <h3 className="mt-5 text-sm font-semibold text-white">
-                  Script Engine
+                  Scripts créatifs
                 </h3>
                 <p className="mt-1.5 text-xs leading-5 text-white/35">
                   Transformez l&apos;insight créatif en scripts prêts à tester.
@@ -356,7 +356,7 @@ export default function OverviewView({recentCreatives, libraryLoadError="", load
               </div>
             </Link>
 
-            <Link href={designHref("/dashboard/media",previewOnly)} className="group">
+            <Link href={designHref("/dashboard/agency/performance",previewOnly)} className="group">
               <div className="h-full rounded-[22px] border border-white/[0.07] bg-white/[0.025] p-5 transition duration-200 group-hover:-translate-y-0.5 group-hover:border-white/[0.12] group-hover:bg-white/[0.045]">
                 <div className="flex items-start justify-between">
                   <span className="flex h-10 w-10 items-center justify-center rounded-[14px] bg-cyan-500/10 text-cyan-300">
@@ -367,15 +367,15 @@ export default function OverviewView({recentCreatives, libraryLoadError="", load
                   </span>
                 </div>
                 <h3 className="mt-5 text-sm font-semibold text-white">
-                  Media Engine
+                  Performance Ads
                 </h3>
                 <p className="mt-1.5 text-xs leading-5 text-white/35">
-                  Centralisez les créas et assets de votre workflow.
+                  Importez vos statistiques publicitaires et calculez les KPI réels.
                 </p>
               </div>
             </Link>
 
-            <Link href={designHref("/dashboard/campaigns",previewOnly)} className="group">
+            <Link href={designHref("/dashboard/creative-lab",previewOnly)} className="group">
               <div className="h-full rounded-[22px] border border-white/[0.07] bg-white/[0.025] p-5 transition duration-200 group-hover:-translate-y-0.5 group-hover:border-white/[0.12] group-hover:bg-white/[0.045]">
                 <div className="flex items-start justify-between">
                   <span className="flex h-10 w-10 items-center justify-center rounded-[14px] bg-emerald-500/10 text-emerald-300">
@@ -386,10 +386,10 @@ export default function OverviewView({recentCreatives, libraryLoadError="", load
                   </span>
                 </div>
                 <h3 className="mt-5 text-sm font-semibold text-white">
-                  Campagnes
+                  Creative Lab
                 </h3>
                 <p className="mt-1.5 text-xs leading-5 text-white/35">
-                  Organisez les idées et tests qui passent en production.
+                  Comparez les analyses et préparez vos tests A/B.
                 </p>
               </div>
             </Link>

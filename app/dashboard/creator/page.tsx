@@ -160,7 +160,7 @@ export default function CreatorDashboardPage() {
               </div>
 
               <h1 className="mt-2 text-3xl font-bold text-white">
-                Creator Dashboard
+                Historique Creator
               </h1>
 
               <p className="mt-2 max-w-2xl text-white/70">
@@ -185,10 +185,10 @@ export default function CreatorDashboardPage() {
               </Link>
 
               <Link
-                href="/dashboard/campaigns"
+                href="/dashboard/creative-lab"
                 className="rounded-xl border border-white/15 bg-white/5 px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/10"
               >
-                Créer une campagne
+                Préparer un test
               </Link>
             </div>
           </div>
@@ -206,20 +206,20 @@ export default function CreatorDashboardPage() {
           </Card>
 
           <Card
-            title="Campagnes actives"
+            title="Campagnes historiques"
             subtitle={`${activeCampaigns.length}`}
             right={<span className="text-xs text-white/50">En cours</span>}
           >
             <div className="text-sm text-white/60">
               {latestCampaign
                 ? `Dernière campagne : ${latestCampaign.name}`
-                : "Crée ta première campagne à partir d’une tendance ou d’une vidéo."}
+                : "Aucune campagne enregistrée dans l’ancien espace local."}
             </div>
           </Card>
 
           <Card
             title="Workflow recommandé"
-            subtitle="Analyse → Script → Campagne"
+            subtitle="Analyse → Script → Test"
             right={<span className="text-xs text-white/50">Bêta</span>}
           >
             <div className="text-sm text-white/60">
@@ -245,10 +245,10 @@ export default function CreatorDashboardPage() {
           />
 
           <ActionCard
-            title="3. Lance une campagne"
+            title="3. Prépare un test"
             desc="Organise tes angles, créateurs, briefs et prochaines actions dans le pipeline."
-            href="/dashboard/campaigns"
-            cta="Créer une campagne"
+            href="/dashboard/creative-lab"
+            cta="Préparer un test"
           />
         </div>
 

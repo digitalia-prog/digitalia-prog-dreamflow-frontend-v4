@@ -451,3 +451,6 @@ html[data-theme="light"] .ugc-creative-copy p {color:#514a5e;}
   .ugc-creative-track {gap:10px;}
 }
 @media (prefers-reduced-motion:reduce) {.ugc-creative-track {scroll-behavior:auto;}}
+
+html[data-theme="light"] svg[data-nav-icon="lab"] {color:#6d28d9 !important;}
+html[data-theme="light"] svg[data-nav-icon="performance"] {color:#15803d !important;}

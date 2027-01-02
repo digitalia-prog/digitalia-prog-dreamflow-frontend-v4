@@ -1,4 +1,5 @@
 "use client";
+import { mediaAllowed, useMediaConsent } from "@/components/ConsentProvider";
 import {useCreativeLibrary} from "@/lib/useCreativeLibrary";
 
 import { useEffect, useState } from "react";
@@ -151,6 +152,7 @@ function youtubeThumbnail(url: string) {
 }
 
 function CreativePreview({ creative }: { creative: RecentCreative }) {
+  const { externalMedia } = useMediaConsent();
   const direct = creative.creativeUrl || "";
   const source = creative.sourceUrl || "";
   const isImage =
@@ -160,7 +162,7 @@ function CreativePreview({ creative }: { creative: RecentCreative }) {
   const ytThumb = youtubeThumbnail(source);
   const imageSrc = isImage ? direct : ytThumb;
 
-  if (imageSrc) {
+  if (mediaAllowed(imageSrc, externalMedia)) {
     return (
       <img
         src={imageSrc}
@@ -170,7 +172,7 @@ function CreativePreview({ creative }: { creative: RecentCreative }) {
     );
   }
 
-  if (direct && !direct.startsWith("blob:")) {
+  if (mediaAllowed(direct, externalMedia) && !direct.startsWith("blob:")) {
     return (
       <video
         src={direct}

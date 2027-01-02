@@ -1,6 +1,7 @@
 "use client";
 
 import {useState} from "react";
+import {mediaAllowed, useMediaConsent} from "@/components/ConsentProvider";
 import {safeSourceUrl, safeThumbnailDataUrl, type RecentCreative} from "@/lib/recentCreatives";
 
 export function platformName(platform: string) {
@@ -47,10 +48,11 @@ function youtubeThumbnail(value: string) {
 }
 
 export function CreativePreview({creative,playable=false}: {creative:RecentCreative;playable?:boolean}) {
+  const {externalMedia} = useMediaConsent();
   const direct = safeSourceUrl(creative.creativeUrl);
   const isImage = creative.creativeType === "image" || /\.(png|jpe?g|webp|gif|avif)([?#]|$)/i.test(direct);
-  const videos = direct && !isImage && creative.creativeType !== "audio" ? direct : "";
-  const sources = [...new Set([safeThumbnailDataUrl(creative.thumbnailDataUrl),safeSourceUrl(creative.thumbnailUrl || ""),isImage ? direct : "",youtubeThumbnail(creative.sourceUrl)].filter(Boolean))];
+  const videos = mediaAllowed(direct, externalMedia) && !isImage && creative.creativeType !== "audio" ? direct : "";
+  const sources = [...new Set([safeThumbnailDataUrl(creative.thumbnailDataUrl),safeSourceUrl(creative.thumbnailUrl || ""),isImage ? direct : "",youtubeThumbnail(creative.sourceUrl)].filter(url => mediaAllowed(url, externalMedia)))];
   const [failed,setFailed] = useState<string[]>([]);
   const [loaded,setLoaded] = useState<string>("");
   const fail = (url:string) => setFailed(previous => previous.includes(url) ? previous : [...previous,url]);

@@ -1,4 +1,5 @@
 "use client";
+import { mediaAllowed, MediaConsentNotice, useMediaConsent } from "@/components/ConsentProvider";
 import { checkInstagram } from "./agencyMetrics";
 
 import { readPreferredLocale, REPORT_LANGUAGES, savePreferredLocale, type ReportLocale } from "@/lib/ugcReportLocale";
@@ -120,6 +121,7 @@ function inferPlatformFromUrl(url: string): string {
 }
 
 export default function ImportAdPage() {
+  const { externalMedia } = useMediaConsent();
   const searchParams = useSearchParams();
 
   const payload = searchParams.get("payload");
@@ -812,7 +814,7 @@ if (!ad) {
                 {localMedia && <p className="text-xs text-white/65">{localMedia.file.name} · {localMedia.capture ? "Capture d’onglet : timecodes et DATA propres à la capture, pas à l’original." : "Fichier original déclaré par l’utilisateur."}</p>}
              </div>}
              <div className="mt-5 overflow-hidden rounded-2xl border border-white/10 bg-black/25">
-               {localVideoImport ? (localPreview ? <video key={localPreview} src={localPreview} controls playsInline className="aspect-video w-full object-contain"/> : <p className="p-6 text-sm text-white/55">La capture directe arrive depuis l’extension Chrome. Vous pouvez aussi importer un fichier autorisé.</p>) : isVideoCreative && creativeUrl && !isImageUrl(creativeUrl) && !isBlobUrl(creativeUrl) ? (
+               {localVideoImport ? (localPreview ? <video key={localPreview} src={localPreview} controls playsInline className="aspect-video w-full object-contain"/> : <p className="p-6 text-sm text-white/55">La capture directe arrive depuis l’extension Chrome. Vous pouvez aussi importer un fichier autorisé.</p>) : !externalMedia && [creativeUrl, videoPoster, posterUrl].some(src => src && !mediaAllowed(src, false)) ? <MediaConsentNotice/> : isVideoCreative && creativeUrl && !isImageUrl(creativeUrl) && !isBlobUrl(creativeUrl) ? (
                 <video
                   src={creativeUrl}
                   controls

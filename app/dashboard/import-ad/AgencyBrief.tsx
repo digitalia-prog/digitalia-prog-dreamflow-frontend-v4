@@ -1,9 +1,12 @@
 "use client";
 import {useRef,useState} from "react";
+import {mediaAllowed, MediaConsentNotice, useMediaConsent} from "@/components/ConsentProvider";
 import {agency,delta} from "./agencyMetrics";
 
 
 function Hook({src}:{src:string}){
+ const {externalMedia}=useMediaConsent();
+ const allowed=mediaAllowed(src,externalMedia);
  const ref=useRef<HTMLVideoElement>(null);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
@@ -11,7 +14,7 @@ function Hook({src}:{src:string}){
 
  async function inspect(){
    const v=ref.current;
-   if(!v||busy)return;
+   if(!v||busy||!allowed)return;
    setBusy(true);setError("");setFrames([]);
    const wait=(name:string)=>new Promise<void>((ok,fail)=>{
      const done=()=>{clearTimeout(timer);v.removeEventListener(name,ready);v.removeEventListener("error",failed)};
@@ -44,6 +47,7 @@ function Hook({src}:{src:string}){
    }catch{setError("Lecture locale impossible. Aucun changement de plan déduit.")}
    finally{setBusy(false)}
  }
+ if(!allowed)return <MediaConsentNotice/>;
  return <div className="mt-4"><video hidden muted playsInline ref={ref} preload="none"/>
  <button type="button" disabled={busy} onClick={inspect} className="rounded-xl border border-cyan-300/40 px-4 py-2 text-cyan-200">{busy?"Lecture locale…":"Examiner les 3 premières secondes"}</button>
  <div role="status">{error}{frames.length>0&&<p>{frames.length} images locales à 5 Hz · {frames.filter(x=>x.candidate).length} ruptures possibles. Une différence moyenne des couleurs supérieure à 22 % peut aussi venir d’un mouvement ou d’un flash. Vérifier les textes sur plusieurs images.</p>}</div>

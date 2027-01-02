@@ -18,6 +18,7 @@ export default function ExtensionsPage() {
         </p>
       </header>
 
+      <div className="rounded-xl border border-white/10 p-4 text-sm leading-6 text-white/75">L’extension importe les informations et médias choisis pour l’analyse. En mode capture, l’audio et la vidéo de l’onglet sélectionné sont transférés après votre autorisation. N’utilisez que des contenus autorisés. <a className="text-violet-300 underline" href="/extension-privacy">Confidentialité de l’extension / Extension privacy</a>.</div>
       <section aria-labelledby="setup-title" className="overflow-hidden rounded-[26px] border border-violet-400/20 bg-gradient-to-br from-violet-500/[0.09] via-[#151521] to-[#151521]">
         <div className="border-b border-white/[0.07] px-5 py-5 sm:px-7">
           <div className="flex flex-wrap items-center justify-between gap-3">

@@ -21,7 +21,7 @@ const platformColors: Record<string,string> = {
 
 export function PlatformBadge({platform}: {platform:string}) {
   const name = platformName(platform);
-  return <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/15 bg-[#11111d]/90 py-1 pl-1 pr-2.5 text-[10px] font-semibold text-white/90 shadow-sm backdrop-blur-md">
+  return <span className="ugc-on-media inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/15 bg-[#11111d]/90 py-1 pl-1 pr-2.5 text-[10px] font-semibold text-white/90 shadow-sm backdrop-blur-md">
     <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${platformColors[name] || "bg-violet-500/30 text-violet-200"}`}>
       <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         {name === "Instagram" ? <><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".7" fill="currentColor"/></> :

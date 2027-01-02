@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { ReactNode } from "react";
+import ThemeToggle from "@/components/ThemeToggle";
 
 type IconName =
   | "home"
@@ -124,7 +125,7 @@ function NavIcon({ name, className = "h-[22px] w-[22px]", monochrome = false }: 
     </>),
   };
   return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true"
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true" data-nav-icon={monochrome ? undefined : name}
       style={{ color: monochrome ? "currentColor" : iconColors[name] }}
       stroke="currentColor" strokeWidth={1.85} fill="none" strokeLinecap="round" strokeLinejoin="round">
       {paths[name]}
@@ -162,8 +163,9 @@ function DesktopLink({
   );
 }
 
-export default function Sidebar({ userEmail = "" }: { userEmail?: string }) {
-  const pathname = usePathname();
+export default function Sidebar({ userEmail = "", previewPath }: { userEmail?: string; previewPath?: string }) {
+  const currentPath = usePathname();
+  const pathname = previewPath || currentPath;
   const router = useRouter();
 
   async function signOut() {
@@ -175,7 +177,7 @@ export default function Sidebar({ userEmail = "" }: { userEmail?: string }) {
 
   return (
     <>
-      <aside className="sticky top-0 hidden h-screen w-[272px] shrink-0 border-r border-white/[0.07] bg-[#09090f]/95 px-4 py-2 [@media(min-height:900px)]:py-5 backdrop-blur-xl lg:flex lg:flex-col">
+      <aside className="ugc-sidebar sticky top-0 hidden h-screen w-[272px] shrink-0 border-r border-white/[0.07] bg-[#09090f]/95 px-4 py-2 [@media(min-height:900px)]:py-5 backdrop-blur-xl lg:flex lg:flex-col">
         <Link href="/dashboard/overview" className="mb-2 [@media(min-height:900px)]:mb-6 flex items-center gap-3 px-2">
           <span className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-violet-500 via-purple-600 to-fuchsia-600 shadow-[0_10px_35px_rgba(124,58,237,0.32)]">
             <span className="absolute inset-[1px] rounded-[15px] bg-white/[0.08]" />
@@ -226,18 +228,19 @@ export default function Sidebar({ userEmail = "" }: { userEmail?: string }) {
 
         <div className="mt-1.5 border-t border-white/[0.07] pt-1.5">
           <DesktopLink item={settingsLink} pathname={pathname} />
+          <div className="mt-2 px-2"><ThemeToggle /></div>
 
           <div className="mt-1 rounded-2xl border border-white/[0.07] bg-white/[0.025] px-3 py-1.5">
             <p className="truncate text-[11px] text-white/45">
               {userEmail || "Compte UGC Growth"}
             </p>
-            <button
+            {!previewPath && <button
               type="button"
               onClick={signOut}
               className="mt-0.5 block text-[11px] font-semibold text-violet-300/75 transition hover:text-violet-200"
             >
               Se déconnecter
-            </button>
+            </button>}
           </div>
 
           <div className="mt-3 hidden [@media(min-height:1000px)]:block rounded-2xl border border-violet-400/10 bg-gradient-to-br from-violet-500/[0.08] to-fuchsia-500/[0.03] p-3.5">
@@ -269,14 +272,15 @@ export default function Sidebar({ userEmail = "" }: { userEmail?: string }) {
         </Link>
 
         <div className="pointer-events-auto flex shrink-0 items-center gap-2">
-          <button
+          <ThemeToggle compact />
+          {!previewPath && <button
             type="button"
             onClick={signOut}
             aria-label="Se déconnecter"
             className="flex h-10 w-10 items-center justify-center rounded-[14px] border border-white/[0.08] bg-white/[0.035] text-sm text-white/45"
           >
             ⎋
-          </button>
+          </button>}
           <Link
             href="/dashboard/analyze-upload"
             aria-label="Nouvelle analyse"

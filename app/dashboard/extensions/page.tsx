@@ -18,6 +18,25 @@ export default function ExtensionsPage() {
         </p>
       </header>
 
+      <h2 className="text-xl font-semibold tracking-tight text-white">Ouvrir une plateforme</h2>
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {platforms.map(([name, status, action, href, description]) => (
+          <article key={name} className="ugc-platform-card rounded-[20px] border border-white/[0.07] bg-white/[0.025] p-5">
+            <div className="flex items-center justify-between">
+              <span data-platform={name} className="ugc-platform-icon flex h-12 w-12 items-center justify-center rounded-xl bg-violet-500/10 text-lg font-black text-violet-300">{name[0]}</span>
+              <span className={`rounded-full border px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.12em] ${status === "Beta" ? "border-amber-400/10 bg-amber-400/[0.07] text-amber-300" : "border-emerald-400/10 bg-emerald-400/[0.07] text-emerald-300"}`}>
+                {status}
+              </span>
+            </div>
+            <h2 className="mt-5 text-base font-semibold text-white">{name}</h2>
+            <p className="mt-2 min-h-[60px] text-sm leading-6 text-white/70">{description}</p>
+            <a href={href} target="_blank" rel="noreferrer" className="mt-3 inline-flex min-h-10 items-center text-sm font-semibold text-violet-300 hover:text-violet-200">
+              Ouvrir {action} →
+            </a>
+          </article>
+        ))}
+      </section>
+
       <section aria-labelledby="setup-title" className="overflow-hidden rounded-[26px] border border-violet-400/20 bg-gradient-to-br from-violet-500/[0.09] via-[#151521] to-[#151521]">
         <div className="border-b border-white/[0.07] px-5 py-5 sm:px-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -115,26 +134,6 @@ export default function ExtensionsPage() {
           <a href="/dashboard/library" className="shrink-0 rounded-xl border border-emerald-400/20 px-4 py-2.5 text-center text-xs font-semibold text-emerald-200 hover:bg-emerald-400/10">Ouvrir la bibliothèque →</a>
         </div>
       </section>
-
-      <h2 className="text-xl font-semibold tracking-tight text-white">Ouvrir une plateforme</h2>
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {platforms.map(([name, status, action, href, description]) => (
-          <article key={name} className="rounded-[24px] border border-white/[0.07] bg-white/[0.025] p-5">
-            <div className="flex items-center justify-between">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-violet-500/10 text-sm font-black text-violet-300">{name[0]}</span>
-              <span className={`rounded-full border px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.12em] ${status === "Beta" ? "border-amber-400/10 bg-amber-400/[0.07] text-amber-300" : "border-emerald-400/10 bg-emerald-400/[0.07] text-emerald-300"}`}>
-                {status}
-              </span>
-            </div>
-            <h2 className="mt-5 text-base font-semibold text-white">{name}</h2>
-            <p className="mt-2 min-h-[60px] text-xs leading-5 text-white/38">{description}</p>
-            <a href={href} target="_blank" rel="noreferrer" className="mt-5 inline-flex text-xs font-semibold text-violet-300 hover:text-violet-200">
-              Ouvrir {action} →
-            </a>
-          </article>
-        ))}
-      </section>
-
 
     </div>
   );

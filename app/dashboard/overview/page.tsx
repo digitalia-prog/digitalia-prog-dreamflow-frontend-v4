@@ -248,7 +248,7 @@ export default function OverviewPage() {
           </button>
         </header>
 
-        <section className="relative overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#11111b] shadow-[0_24px_80px_rgba(0,0,0,0.22)]">
+        <section className="ugc-overview-hero relative overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#11111b] shadow-[0_24px_80px_rgba(0,0,0,0.22)]">
           <div className="pointer-events-none absolute right-[-90px] top-[-120px] h-72 w-72 rounded-full bg-violet-600/[0.16] blur-[90px]" />
           <div className="pointer-events-none absolute bottom-[-150px] left-[20%] h-64 w-64 rounded-full bg-fuchsia-600/[0.07] blur-[100px]" />
 
@@ -363,7 +363,7 @@ export default function OverviewPage() {
                   <div className="relative aspect-[16/10] overflow-hidden bg-[#0d0d15]">
                     <CreativePreview creative={creative} />
 
-                    <div className="absolute left-3 top-3 rounded-full border border-white/[0.1] bg-black/60 px-2.5 py-1 text-[9px] font-semibold text-white/80 backdrop-blur-md">
+                    <div className="ugc-on-media absolute left-3 top-3 rounded-full border border-white/[0.1] bg-black/60 px-2.5 py-1 text-[9px] font-semibold text-white/80 backdrop-blur-md">
                       {platformName(creative.platform)}
                     </div>
 

@@ -1,4 +1,5 @@
 "use client";
+import ThemeToggle from "@/components/ThemeToggle";
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -615,8 +616,8 @@ function cx(...classes: Array<string | false | null | undefined>) {
 
 function Card({ title, desc }: { title: string; desc: string }) {
   return (
-    <div className="rounded-3xl border border-white/10 bg-white/5 p-6">
-      <div className="text-lg font-semibold">{title}</div>
+    <div className="ugc-landing-card rounded-2xl border border-white/10 bg-white/5 p-6">
+      <div className="ugc-card-title text-lg font-semibold">{title}</div>
       <div className="mt-3 text-white/70">{desc}</div>
     </div>
   );
@@ -737,15 +738,15 @@ export default function Landing() {
 
   return (
     <main
-      className="min-h-screen bg-black text-white"
+      className="ugc-landing min-h-screen bg-black text-white"
       dir={isRTL ? "rtl" : "ltr"}
       lang={lang}
     >
-      <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-6 py-10">
+      <header className="ugc-landing-header mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-6">
         <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-purple-600/80" />
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-fuchsia-600 text-sm font-bold text-white" aria-hidden="true">UG</div>
           <div className="leading-tight">
-            <div className="font-semibold">UGC GROWTH</div>
+            <div className="font-bold tracking-tight">UGC Growth</div>
             <div className="text-xs text-white/60">{t.planBetaTitle}</div>
           </div>
         </div>
@@ -777,28 +778,29 @@ export default function Landing() {
               onClick={() => selectLanguage(l)}
             />
           ))}
+          <ThemeToggle compact />
         </div>
       </header>
 
       <section className="mx-auto max-w-6xl px-6 py-6 md:py-12">
-        <div className="rounded-3xl border border-white/10 bg-white/5 p-10 md:p-14">
+        <div className="ugc-landing-hero rounded-3xl border border-white/10 bg-white/5 p-6 sm:p-10 md:p-14">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-black/20 px-4 py-2 text-xs text-white/80">
             <span className="h-2 w-2 rounded-full bg-purple-500" />
             {t.badge}
           </div>
 
-          <h1 className="mt-6 text-4xl font-bold tracking-tight md:text-6xl">
+          <h1 className="mt-6 max-w-4xl text-4xl font-bold leading-[1.08] tracking-[-0.045em] md:text-[58px]">
             {t.heroTitle}
           </h1>
 
-          <p className="mt-4 max-w-3xl text-white/70 md:text-lg">
+          <p className="mt-5 max-w-3xl text-base leading-7 text-white/70 md:text-lg md:leading-8">
             {t.heroSubtitle}
           </p>
 
           <div className="mt-8 flex flex-wrap gap-4">
             <button
               onClick={() => setShowEmailGate(true)}
-              className="rounded-xl bg-purple-600 px-6 py-3 font-semibold hover:bg-purple-700"
+              className="rounded-xl bg-purple-600 px-6 py-3 font-semibold text-white hover:bg-purple-700"
             >
               {t.ctaDashboard}
             </button>
@@ -818,7 +820,7 @@ export default function Landing() {
             </Link>
           </div>
 
-          <div className="mt-10 grid gap-4 md:grid-cols-3">
+          <div className="ugc-landing-workflow mt-10 grid gap-4 md:grid-cols-3">
             <div className="rounded-2xl border border-white/10 bg-black/20 p-5">
               <div className="font-semibold">{t.flow1Title}</div>
               <div className="mt-2 text-sm text-white/70">
@@ -927,7 +929,7 @@ export default function Landing() {
           </div>
           <Link
             href="/feedback"
-            className="inline-flex justify-center rounded-xl bg-purple-600 px-6 py-3 font-semibold hover:bg-purple-700"
+            className="inline-flex justify-center rounded-xl bg-purple-600 px-6 py-3 font-semibold text-white hover:bg-purple-700"
           >
             {t.feedbackCTA}
           </Link>

@@ -1,4 +1,5 @@
 "use client";
+import ScriptModeSwitch from "@/components/ScriptModeSwitch";
 import SaveCreative from "@/components/SaveCreative";
 
 import React, { useMemo, useState } from "react";
@@ -272,6 +273,7 @@ export default function AiPage() {
 
   return (
     <div className="p-6 md:p-10">
+      <ScriptModeSwitch mode="agency"/>
       {result && <SaveCreative creative={{kind:"scripts",result,platform:platform,advertiserName:offer || "Scripts Agency",sourceUrl:"",creativeUrl:"",creativeType:"scripts",adText:"",capturedAt:""}} />}
       <div className="flex flex-col gap-6">
         <div className="rounded-3xl border border-purple-400/20 bg-gradient-to-br from-purple-600/20 via-white/5 to-black/20 p-6">
@@ -298,10 +300,10 @@ export default function AiPage() {
               </a>
 
               <a
-                href="/dashboard/campaigns"
+                href="/dashboard/creative-lab"
                 className="rounded-xl border border-white/15 bg-white/5 px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/10"
               >
-                Créer une campagne
+                Préparer un test
               </a>
             </div>
           </div>

@@ -152,7 +152,7 @@ const dict: Dict = {
     planAgencyPrice: "Bientôt disponible",
     planAgencyNote: "Pour agences, freelances et gestion multi-clients",
     planAgencyB1: "Scripts et briefs Agency",
-    planAgencyB2: "Pipeline campagnes",
+    planAgencyB2: "Tests créatifs A/B",
     planAgencyB3: "Workflow avancé",
 
     pricingFootnote:
@@ -256,7 +256,7 @@ const dict: Dict = {
     planAgencyPrice: "Coming soon",
     planAgencyNote: "For agencies, freelancers and multi-client work",
     planAgencyB1: "Agency scripts and briefs",
-    planAgencyB2: "Campaign pipeline",
+    planAgencyB2: "Creative A/B tests",
     planAgencyB3: "Advanced workflow",
 
     pricingFootnote:
@@ -359,7 +359,7 @@ const dict: Dict = {
     planAgencyPrice: "قريبًا",
     planAgencyNote: "للوكالات والفريلانسرز والعملاء المتعددين",
     planAgencyB1: "نصوص وموجزات للوكالات",
-    planAgencyB2: "Pipeline حملات",
+    planAgencyB2: "اختبارات A/B الإبداعية",
     planAgencyB3: "Workflow متقدم",
 
     pricingFootnote: "العروض ستتطور حسب ملاحظات البيتا والاستخدام الفعلي.",
@@ -461,7 +461,7 @@ const dict: Dict = {
     planAgencyPrice: "Próximamente",
     planAgencyNote: "Para agencias, freelancers y multi-clientes",
     planAgencyB1: "Guiones y briefs Agency",
-    planAgencyB2: "Pipeline campañas",
+    planAgencyB2: "Pruebas creativas A/B",
     planAgencyB3: "Workflow avanzado",
 
     pricingFootnote:
@@ -562,7 +562,7 @@ const dict: Dict = {
     planAgencyPrice: "即将推出",
     planAgencyNote: "适合机构、自由职业者和多客户管理",
     planAgencyB1: "Agency 脚本与简报",
-    planAgencyB2: "Campaign pipeline",
+    planAgencyB2: "Creative A/B tests",
     planAgencyB3: "Advanced workflow",
 
     pricingFootnote: "方案会根据测试反馈和真实使用情况调整。",

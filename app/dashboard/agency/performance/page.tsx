@@ -61,7 +61,7 @@ export default function PerformanceAdsPage() {
   return (
     <main className="space-y-6 text-white">
       <header className="rounded-3xl border border-violet-400/20 bg-gradient-to-br from-violet-700/30 to-black/20 p-6">
-        <div className="text-sm text-violet-200">ADNIA · Agency · Performance Ads</div>
+        <div className="text-sm text-violet-200">UGC Growth · Performance Ads</div>
         <h1 className="mt-2 text-3xl font-bold">DATA publicitaire réelle</h1>
         <p className="mt-3 text-sm text-white/70">Importe un export CSV/TSV de Meta Ads, TikTok Ads ou Google Ads. Les indicateurs sont calculés depuis les chiffres importés, jamais estimés depuis une vidéo.</p>
       </header>

@@ -13,6 +13,8 @@ type IconName =
   | "wand"
   | "media"
   | "campaign"
+  | "lab"
+  | "performance"
   | "agency"
   | "creator"
   | "settings"
@@ -27,41 +29,27 @@ type NavItem = {
 };
 
 const primaryLinks: NavItem[] = [
-  { label: "Dashboard", shortLabel: "Accueil", href: "/dashboard/overview", icon: "home" },
-  { label: "Analyse créative", shortLabel: "Analyser", href: "/dashboard/analyze-upload", icon: "sparkles" },
-  { label: "Bibliothèque", shortLabel: "Bibliothèque", href: "/dashboard/library", icon: "library" },
-  { label: "Extensions", shortLabel: "Extensions", href: "/dashboard/extensions", icon: "extensions" },
-  { label: "Script Engine", shortLabel: "Scripts", href: "/dashboard/ai", icon: "wand" },
-  { label: "Media Engine", shortLabel: "Media", href: "/dashboard/media", icon: "media" },
-];
-
-const workspaceLinks: NavItem[] = [
-  { label: "Campagnes", href: "/dashboard/campaigns", icon: "campaign" },
-  { label: "Agency", href: "/dashboard/agency", icon: "agency" },
-  { label: "Creator", href: "/dashboard/creator", icon: "creator" },
-];
-
-const settingsLink: NavItem = {
-  label: "Paramètres",
-  shortLabel: "Réglages",
-  href: "/dashboard/settings",
-  icon: "settings",
-};
-
-const mobileLinks: NavItem[] = [
-  { label: "Dashboard", shortLabel: "Accueil", href: "/dashboard/overview", icon: "home" },
+  { label: "Tableau de bord", shortLabel: "Accueil", href: "/dashboard/overview", icon: "home" },
   { label: "Analyse créative", shortLabel: "Analyser", href: "/dashboard/analyze-upload", icon: "sparkles" },
   { label: "Bibliothèque", shortLabel: "Biblio", href: "/dashboard/library", icon: "library" },
+  { label: "Creative Lab", shortLabel: "Lab", href: "/dashboard/creative-lab", icon: "lab" },
+  { label: "Scripts créatifs", shortLabel: "Scripts", href: "/dashboard/ai", icon: "wand" },
+  { label: "Performance Ads", shortLabel: "Data", href: "/dashboard/agency/performance", icon: "performance" },
   { label: "Extensions", shortLabel: "Extensions", href: "/dashboard/extensions", icon: "extensions" },
-  { label: "Script Engine", shortLabel: "Scripts", href: "/dashboard/ai", icon: "wand" },
-  { label: "Media Engine", shortLabel: "Media", href: "/dashboard/media", icon: "media" },
 ];
+const workspaceLinks: NavItem[] = [
+  { label: "Media Engine", shortLabel: "Média", href: "/dashboard/media", icon: "media" },
+];
+const settingsLink: NavItem = { label: "Paramètres", shortLabel: "Réglages", href: "/dashboard/settings", icon: "settings" };
+const mobileLinks = primaryLinks;
 
 function isActivePath(pathname: string, href: string) {
   if (href === "/dashboard/overview") {
     return pathname === "/dashboard" || pathname === "/dashboard/overview";
   }
 
+  if (href === "/dashboard/ai" && ["/dashboard/creator","/dashboard/agency"].includes(pathname)) return true;
+  if (href === "/dashboard/ai" && pathname.startsWith("/dashboard/creator/")) return true;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -73,6 +61,8 @@ const iconColors: Record<IconName, string> = {
   wand: "#FF98C6",
   media: "#FF877C",
   campaign: "#FFAB67",
+  lab: "#C4A7FF",
+  performance: "#70D6A3",
   agency: "#60DAF5",
   creator: "#98E58D",
   settings: "#C0CDDE",
@@ -108,6 +98,8 @@ function NavIcon({ name, className = "h-[22px] w-[22px]", monochrome = false }: 
       <path d="M2 7Q2 4 5 4H19Q22 4 22 7V17Q22 20 19 20H5Q2 20 2 17Z" fill="currentColor" fillOpacity="0.35" stroke="none" />
       <path d="M10 8L16 12L10 16Z" fill="currentColor" />
     </>),
+    lab: (<><path d="M9 3h6M10 3v6L4.5 18a2 2 0 0 0 1.7 3h11.6a2 2 0 0 0 1.7-3L14 9V3M7 15h10"/><path d="M9 18h.01M14 17h.01" strokeWidth="2.5"/></>),
+    performance: (<><path d="M3 3v18h18M7 16v-4h3v4M13 16V9h3v7M19 16V5" /><path d="m7 8 4-4 3 2 5-4" /></>),
     campaign: (<>
       <path d="M2 9H7L17 4V18L7 14H2ZM5 14L7 21H11L9 15" fill="currentColor" fillOpacity="0.35" stroke="none" />
       <path d="M17 4V18M7 9V14M20 8Q23 11 20 14" />
@@ -213,7 +205,7 @@ export default function Sidebar({ userEmail = "", previewPath }: { userEmail?: s
 
         <div className="min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-width:thin]">
           <p className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-[0.19em] text-white/55">
-            Intelligence
+            Espace de travail
           </p>
 
           <nav className="space-y-0.5">
@@ -225,7 +217,7 @@ export default function Sidebar({ userEmail = "", previewPath }: { userEmail?: s
           <div className="my-1.5 [@media(min-height:800px)]:my-3 h-px bg-gradient-to-r from-transparent via-white/[0.08] to-transparent" />
 
           <p className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-[0.19em] text-white/55">
-            Workspace
+            Outils complémentaires
           </p>
 
           <nav className="space-y-0.5">

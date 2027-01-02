@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import type { ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { designHref } from "@/lib/designReviewLinks";
+import ThemeToggle from "@/components/ThemeToggle";
 
 type IconName =
   | "home"
@@ -124,7 +126,7 @@ function NavIcon({ name, className = "h-[22px] w-[22px]", monochrome = false }: 
     </>),
   };
   return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true"
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true" data-nav-icon={monochrome ? undefined : name}
       style={{ color: monochrome ? "currentColor" : iconColors[name] }}
       stroke="currentColor" strokeWidth={1.85} fill="none" strokeLinecap="round" strokeLinejoin="round">
       {paths[name]}
@@ -135,15 +137,17 @@ function NavIcon({ name, className = "h-[22px] w-[22px]", monochrome = false }: 
 function DesktopLink({
   item,
   pathname,
+  previewOnly = false,
 }: {
   item: NavItem;
   pathname: string;
+  previewOnly?: boolean;
 }) {
   const active = isActivePath(pathname, item.href);
 
   return (
     <Link
-      href={item.href}
+      href={designHref(item.href, previewOnly)}
       aria-current={active ? "page" : undefined}
       className={`group relative flex items-center gap-3 rounded-2xl px-3.5 py-[clamp(2px,calc(2vh_-_10px),8px)] text-sm font-medium transition-all duration-200 ${
         active
@@ -162,9 +166,16 @@ function DesktopLink({
   );
 }
 
-export default function Sidebar({ userEmail = "" }: { userEmail?: string }) {
-  const pathname = usePathname();
+export default function Sidebar({ userEmail = "", previewPath }: { userEmail?: string; previewPath?: string }) {
+  const currentPath = usePathname();
+  const pathname = previewPath || currentPath;
   const router = useRouter();
+  const previewOnly = Boolean(previewPath);
+  const moreDialog = useRef<HTMLDialogElement>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const extraLinks = [...mobileLinks.slice(4), ...workspaceLinks, settingsLink];
+  function openMore() { moreDialog.current?.showModal(); setMoreOpen(true); }
+  function closeMore() { moreDialog.current?.close(); setMoreOpen(false); }
 
   async function signOut() {
     const supabase = createClient();
@@ -175,10 +186,10 @@ export default function Sidebar({ userEmail = "" }: { userEmail?: string }) {
 
   return (
     <>
-      <aside className="sticky top-0 hidden h-screen w-[272px] shrink-0 border-r border-white/[0.07] bg-[#09090f]/95 px-4 py-2 [@media(min-height:900px)]:py-5 backdrop-blur-xl lg:flex lg:flex-col">
-        <Link href="/dashboard/overview" className="mb-2 [@media(min-height:900px)]:mb-6 flex items-center gap-3 px-2">
+      <aside className="ugc-sidebar sticky top-0 hidden h-screen w-[272px] shrink-0 border-r border-white/[0.07] bg-[#09090f]/95 px-4 py-2 [@media(min-height:900px)]:py-5 backdrop-blur-xl lg:flex lg:flex-col">
+        <Link href={designHref("/dashboard/overview", previewOnly)} className="mb-2 [@media(min-height:900px)]:mb-6 flex items-center gap-3 px-2">
           <span className="relative flex h-10 w-10 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-violet-500 via-purple-600 to-fuchsia-600 shadow-[0_10px_35px_rgba(124,58,237,0.32)]">
-            <span className="absolute inset-[1px] rounded-[15px] bg-white/[0.08]" />
+            <span aria-hidden="true" className="ugc-logo-overlay absolute inset-[1px] rounded-[15px] bg-white/[0.08]" />
             <span className="relative text-sm font-black tracking-tight text-white">UG</span>
           </span>
 
@@ -193,7 +204,7 @@ export default function Sidebar({ userEmail = "" }: { userEmail?: string }) {
         </Link>
 
         <Link
-          href="/dashboard/analyze-upload"
+          href={designHref("/dashboard/analyze-upload", previewOnly)}
           className="mb-2 [@media(min-height:900px)]:mb-5 flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-2.5 [@media(min-height:900px)]:py-3.5 text-sm font-semibold text-white shadow-[0_12px_30px_rgba(109,40,217,0.24)] transition hover:-translate-y-0.5 hover:from-violet-500 hover:to-fuchsia-500"
         >
           <NavIcon name="sparkles" monochrome className="h-[17px] w-[17px]" />
@@ -207,7 +218,7 @@ export default function Sidebar({ userEmail = "" }: { userEmail?: string }) {
 
           <nav className="space-y-0.5">
             {primaryLinks.map((item) => (
-              <DesktopLink key={item.href} item={item} pathname={pathname} />
+              <DesktopLink key={item.href} item={item} pathname={pathname} previewOnly={previewOnly} />
             ))}
           </nav>
 
@@ -219,25 +230,26 @@ export default function Sidebar({ userEmail = "" }: { userEmail?: string }) {
 
           <nav className="space-y-0.5">
             {workspaceLinks.map((item) => (
-              <DesktopLink key={item.href} item={item} pathname={pathname} />
+              <DesktopLink key={item.href} item={item} pathname={pathname} previewOnly={previewOnly} />
             ))}
           </nav>
         </div>
 
         <div className="mt-1.5 border-t border-white/[0.07] pt-1.5">
-          <DesktopLink item={settingsLink} pathname={pathname} />
+          <DesktopLink item={settingsLink} pathname={pathname} previewOnly={previewOnly} />
+          <div className="mt-2 px-2"><ThemeToggle /></div>
 
           <div className="mt-1 rounded-2xl border border-white/[0.07] bg-white/[0.025] px-3 py-1.5">
             <p className="truncate text-[11px] text-white/45">
               {userEmail || "Compte UGC Growth"}
             </p>
-            <button
+            {!previewPath && <button
               type="button"
               onClick={signOut}
               className="mt-0.5 block text-[11px] font-semibold text-violet-300/75 transition hover:text-violet-200"
             >
               Se déconnecter
-            </button>
+            </button>}
           </div>
 
           <div className="mt-3 hidden [@media(min-height:1000px)]:block rounded-2xl border border-violet-400/10 bg-gradient-to-br from-violet-500/[0.08] to-fuchsia-500/[0.03] p-3.5">
@@ -253,7 +265,7 @@ export default function Sidebar({ userEmail = "" }: { userEmail?: string }) {
       </aside>
 
       <div className="ugc-mobile-header pointer-events-none fixed inset-x-0 top-0 z-40 flex h-[68px] items-center justify-between border-b border-white/[0.07] bg-[#09090f]/85 px-4 backdrop-blur-2xl lg:hidden">
-        <Link href="/dashboard/overview" className="pointer-events-auto flex min-w-0 items-center gap-2.5">
+        <Link href={designHref("/dashboard/overview", previewOnly)} className="pointer-events-auto flex min-w-0 items-center gap-2.5">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[14px] bg-gradient-to-br from-violet-500 to-fuchsia-600 text-xs font-black text-white shadow-[0_8px_25px_rgba(124,58,237,0.3)]">
             UG
           </span>
@@ -269,16 +281,17 @@ export default function Sidebar({ userEmail = "" }: { userEmail?: string }) {
         </Link>
 
         <div className="pointer-events-auto flex shrink-0 items-center gap-2">
-          <button
+          <ThemeToggle compact />
+          {!previewPath && <button
             type="button"
             onClick={signOut}
             aria-label="Se déconnecter"
             className="flex h-10 w-10 items-center justify-center rounded-[14px] border border-white/[0.08] bg-white/[0.035] text-sm text-white/45"
           >
             ⎋
-          </button>
+          </button>}
           <Link
-            href="/dashboard/analyze-upload"
+            href={designHref("/dashboard/analyze-upload", previewOnly)}
             aria-label="Nouvelle analyse"
             className="flex h-10 w-10 items-center justify-center rounded-[14px] border border-violet-300/20 bg-violet-500/15 text-violet-200 shadow-[0_8px_25px_rgba(109,40,217,0.18)]"
           >
@@ -287,17 +300,17 @@ export default function Sidebar({ userEmail = "" }: { userEmail?: string }) {
         </div>
       </div>
 
-      <nav className="ugc-mobile-nav fixed inset-x-3 bottom-3 z-50 grid grid-cols-6 rounded-[24px] border border-white/[0.09] bg-[#0d0d16]/92 p-1.5 shadow-[0_18px_60px_rgba(0,0,0,0.55)] backdrop-blur-2xl lg:hidden">
-        {mobileLinks.map((item) => {
+      <nav aria-label="Navigation principale" className="ugc-mobile-nav fixed inset-x-3 bottom-3 z-50 grid grid-cols-5 rounded-[24px] border border-white/[0.09] bg-[#0d0d16]/92 p-1.5 shadow-[0_18px_60px_rgba(0,0,0,0.55)] backdrop-blur-2xl lg:hidden">
+        {mobileLinks.slice(0,4).map((item) => {
           const active = isActivePath(pathname, item.href);
 
           return (
             <Link
               key={item.href}
-              href={item.href}
+              href={designHref(item.href, previewOnly)}
               aria-label={item.label}
               aria-current={active ? "page" : undefined}
-              className={`relative flex min-w-0 flex-col items-center justify-center gap-1 rounded-[18px] px-1 py-2 text-[9px] font-medium transition ${
+              className={`relative flex min-w-0 flex-col items-center justify-center gap-1 rounded-[18px] px-1 py-2 text-[10px] font-medium transition ${
                 active ? "bg-white/[0.08] text-white" : "text-white/75"
               }`}
             >
@@ -310,7 +323,15 @@ export default function Sidebar({ userEmail = "" }: { userEmail?: string }) {
             </Link>
           );
         })}
+        <button type="button" onClick={openMore} aria-label="Plus de fonctionnalités" aria-haspopup="dialog" aria-expanded={moreOpen} aria-controls="ugc-mobile-more" className="ugc-more-button relative flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-[18px] px-1 py-2 text-[10px] font-medium text-white/75">
+          <span aria-hidden="true" className="text-xl font-bold leading-[21px]">•••</span><span>Plus</span>
+        </button>
       </nav>
+      <dialog id="ugc-mobile-more" ref={moreDialog} onClose={() => setMoreOpen(false)} aria-labelledby="more-title" className="ugc-dialog ugc-more-dialog fixed inset-x-0 bottom-0 top-auto m-0 max-h-[85dvh] w-full max-w-none overflow-y-auto rounded-t-3xl border border-white/10 bg-[#151522] p-5 pb-[calc(20px+env(safe-area-inset-bottom))] text-white lg:hidden">
+        <header className="mb-3 flex items-center justify-between gap-3"><h2 id="more-title" className="text-lg font-bold">Votre espace de travail</h2><button type="button" onClick={closeMore} autoFocus aria-label="Fermer le menu" className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 text-2xl">×</button></header>
+        <nav aria-label="Autres fonctionnalités" className="space-y-2">{extraLinks.map(item => <Link key={item.href} href={designHref(item.href, previewOnly)} onClick={closeMore} aria-current={isActivePath(pathname,item.href) ? "page" : undefined} className="flex min-h-12 items-center gap-3 rounded-xl border border-white/10 px-3 py-2.5 text-sm font-medium text-white/80"><NavIcon name={item.icon}/>{item.label}</Link>)}</nav>
+        <div className="mt-4"><ThemeToggle/></div>
+      </dialog>
     </>
   );
 }

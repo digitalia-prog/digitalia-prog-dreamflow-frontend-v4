@@ -791,7 +791,7 @@ export default function Landing() {
               onClick={() => selectLanguage(l)}
             />
           ))}
-          <ThemeToggle compact />
+          <ThemeToggle language={lang} />
         </div>
       </header>
 

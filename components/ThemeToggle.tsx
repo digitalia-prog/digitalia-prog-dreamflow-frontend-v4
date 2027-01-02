@@ -1,35 +1,80 @@
 "use client";
+
 import { useEffect, useState } from "react";
+
 type Theme = "light" | "dark";
+type Language = "fr" | "en" | "ar" | "es" | "zh";
 const KEY = "ugc_growth_theme";
+const EVENT = "ugc-theme";
+const labels = {
+  fr: { group: "Apparence", light: "Clair", dark: "Sombre" },
+  en: { group: "Appearance", light: "Light", dark: "Dark" },
+  ar: { group: "المظهر", light: "فاتح", dark: "داكن" },
+  es: { group: "Apariencia", light: "Claro", dark: "Oscuro" },
+  zh: { group: "外观", light: "浅色", dark: "深色" },
+} satisfies Record<Language, { group: string; light: string; dark: string }>;
+
+function readTheme(): Theme {
+  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+}
+
+function applyTheme(theme: Theme) {
+  document.documentElement.dataset.theme = theme;
+  window.dispatchEvent(new Event(EVENT));
+}
+
+// The root layout applies the saved preference once, across all routes.
 export function ThemePreference() {
   useEffect(() => {
-    try { document.documentElement.dataset.theme = localStorage.getItem(KEY) === "dark" ? "dark" : "light"; } catch {}
-    window.dispatchEvent(new Event("ugc-theme"));
+    try {
+      applyTheme(localStorage.getItem(KEY) === "dark" ? "dark" : "light");
+    } catch {
+      applyTheme(readTheme());
+    }
+    function onStorage(event: StorageEvent) {
+      if (event.key === KEY || event.key === null) {
+        applyTheme(event.newValue === "dark" ? "dark" : "light");
+      }
+    }
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
   return null;
 }
-export default function ThemeToggle({ compact = false }: { compact?: boolean }) {
+
+export default function ThemeToggle({ compact = false, language = "fr" }: { compact?: boolean; language?: Language }) {
   const [theme, setTheme] = useState<Theme>("light");
+  const t = labels[language];
+
   useEffect(() => {
-    function sync() { setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light"); }
-    let initial: Theme = "light";
-    try { if (localStorage.getItem(KEY) === "dark") initial = "dark"; } catch {}
-    document.documentElement.dataset.theme = initial;
+    function sync() { setTheme(readTheme()); }
     sync();
-    const update = (event: StorageEvent) => { if (event.key === KEY) { document.documentElement.dataset.theme = event.newValue === "dark" ? "dark" : "light"; sync(); } };
-    window.addEventListener("ugc-theme", sync);
-    window.addEventListener("storage", update);
-    return () => { window.removeEventListener("ugc-theme", sync); window.removeEventListener("storage", update); };
+    window.addEventListener(EVENT, sync);
+    return () => window.removeEventListener(EVENT, sync);
   }, []);
-  function toggle() {
-    const next = theme === "light" ? "dark" : "light";
-    document.documentElement.dataset.theme = next;
+
+  function selectTheme(next: Theme) {
+    applyTheme(next);
     try { localStorage.setItem(KEY, next); } catch {}
     setTheme(next);
-    window.dispatchEvent(new Event("ugc-theme"));
   }
-  return <button type="button" onClick={toggle} aria-label={theme === "light" ? "Activer le thème sombre" : "Activer le thème clair"} title={theme === "light" ? "Thème sombre" : "Thème clair"} className="ugc-theme-toggle inline-flex min-h-9 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 text-xs font-semibold text-white/80 transition hover:bg-white/10">
-    <span aria-hidden="true" className="text-base leading-none">{theme === "light" ? "☾" : "☀"}</span>{!compact && <span>{theme === "light" ? "Sombre" : "Clair"}</span>}
-  </button>;
+
+  return (
+    <div role="group" aria-label={t.group} className={`ugc-theme-choices${compact ? " ugc-theme-choices-compact" : ""}`}>
+      {(["light", "dark"] as const).map(option => (
+        <button
+          key={option}
+          type="button"
+          className="ugc-theme-choice"
+          aria-pressed={theme === option}
+          aria-label={t[option]}
+          title={t[option]}
+          onClick={() => selectTheme(option)}
+        >
+          <span aria-hidden="true" className="ugc-theme-symbol">{option === "light" ? "☀" : "☾"}</span>
+          {!compact && <span>{t[option]}</span>}
+        </button>
+      ))}
+    </div>
+  );
 }

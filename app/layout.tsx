@@ -23,6 +23,9 @@ export default async function RootLayout({
 
   return (
     <html lang={locale} data-theme="light" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: `try{document.documentElement.dataset.theme=localStorage.getItem("ugc_growth_theme")==="dark"?"dark":"light"}catch{}` }} />
+      </head>
       <body>
         <ThemePreference />
         <AppHeader />
